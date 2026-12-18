@@ -7,10 +7,10 @@ from . import repositories as repo
 
 UNICOS={
     'paciente_documento_unico':('numero_documento','Ya existe un paciente con ese tipo y número de documento.'),
-    'registros_paciente_usuario_id_key':('usuario','El usuario ya está vinculado a otro paciente.'),
+    'registros_paciente_usuario_id_key':('usuario_id','El usuario ya está vinculado a otro paciente.'),
     'receptor_paciente_identificacion_unico':('identificacion','El paciente ya tiene un receptor con esa identificación.'),
     'registros_colaborador_documento_key':('documento','Ya existe un colaborador con ese documento.'),
-    'registros_colaborador_usuario_id_key':('usuario','El usuario ya está vinculado a otro colaborador.'),
+    'registros_colaborador_usuario_id_key':('usuario_id','El usuario ya está vinculado a otro colaborador.'),
     'registros_medico_identificador_profesional_key':('identificador_profesional','Ya existe un médico con ese identificador profesional.'),
 }
 
