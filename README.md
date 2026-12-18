@@ -30,7 +30,7 @@ backend/
   caja/         Módulo de Daniel Guanga
   docs/         OpenAPI y evidencias técnicas
 docs/          Guías, planificación y backlog
-output/pdf/     Informes individuales
+docs/*.pdf      Informes individuales
 scripts/        Generación de documentos
 .github/        Pruebas automáticas y plantillas
 ```
@@ -51,6 +51,6 @@ scripts/        Generación de documentos
 - [Backlog con tareas del grupo](docs/02_Backlog_editable.csv)
 - [Verificación y evidencia de pruebas](backend/docs/VERIFICACION.md)
 - [Informe de Alex](backend/docs/ENTREGA_ALEX.md)
-- [PDF individual de Alex](output/pdf/T02_03_Grupo01_GuamanAlex.pdf)
+- [PDF individual de Alex](docs/T02_03_Grupo01_GuamanAlex.pdf)
 
 La SRS, la SDD y la plantilla oficial no estaban entre los archivos recibidos. La integración del sistema completo depende de los módulos del equipo.

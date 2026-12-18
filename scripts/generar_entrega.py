@@ -97,6 +97,6 @@ for block in content.split('\n\n'):
     else: story.append(Paragraph(escape(block).replace(repo,f'<link href="{repo}" color="blue">{repo}</link>'),styles['BodyText']));story.append(Spacer(1,9))
 def footer(canvas,doc):
     canvas.setFont('Helvetica',8);canvas.setFillColor(colors.HexColor('#526575'));canvas.drawString(42,28,'Grupo 01 | Alex Guaman | T02.03');canvas.drawRightString(550,28,str(doc.page))
-SimpleDocTemplate(str(root/'output/pdf/T02_03_Grupo01_GuamanAlex.pdf'),rightMargin=44,leftMargin=44,topMargin=40,bottomMargin=45).build(story,onFirstPage=footer,onLaterPages=footer)
+SimpleDocTemplate(str(root/'docs/T02_03_Grupo01_GuamanAlex.pdf'),rightMargin=44,leftMargin=44,topMargin=40,bottomMargin=45).build(story,onFirstPage=footer,onLaterPages=footer)
 print('PDF creado. Conclusiones',len(conclusion.split()),'palabras')
 

@@ -51,4 +51,4 @@ Incluir código, migraciones, datos ficticios, pruebas de validación y permisos
 
 ## Documentos del proyecto
 
-El plan de trabajo, el backlog y las indicaciones están en docs. El código está en backend. La documentación técnica está en backend/docs. El PDF individual de Alex está en output/pdf. Los demás integrantes deben conservar sus propios informes. La SRS, la SDD y la plantilla oficial deben incorporarse cuando el equipo disponga de ellas con autorización.
+El plan de trabajo, el backlog y las indicaciones están en docs. El código está en backend. La documentación técnica está en backend/docs. El PDF individual de Alex está en docs. Los demás integrantes deben conservar sus propios informes. La SRS, la SDD y la plantilla oficial deben incorporarse cuando el equipo disponga de ellas con autorización.
