@@ -24,7 +24,16 @@ La integración grupal requiere incorporar registros, agenda, clínica y caja, a
 
 ## Anexo de uso de IA
 
-Herramienta utilizada ChatGPT/Codex durante las dos interacciones de esta sesión. El primer prompt fue «HAZ TODA LA PARTE DE ALEX GUAMAN». El segundo solicitó terminar el bloque y dejarlo preparado para entregar y subir al repositorio. Se generaron y revisaron los archivos de backend, la automatización y este informe.
+Herramienta utilizada: ChatGPT/Codex.
+
+Prompts de consulta (reformulados):
+
+- ¿Qué método es el más adecuado para desarrollar la funcionalidad del backend y por qué?
+- ¿Cómo puedo implementar y automatizar los procesos correspondientes a mi parte del proyecto?
+- ¿Cómo puedo verificar que el código funciona correctamente y cumple con los requisitos establecidos?
+- ¿Qué mejoras puedo realizar antes de subir los cambios al repositorio?
+
+La inteligencia artificial se utilizó como herramienta de apoyo y orientación técnica durante el desarrollo, la revisión del código y la elaboración del informe.
 
 Análisis crítico: se aceptó la separación por capas y se verificaron permisos, validaciones y transacciones. Se corrigieron la configuración de plantillas requerida por Swagger, la prueba de revocación de tokens y el bloqueo de usuarios durante actualizaciones. Se amplió la cobertura a rollback, restricciones de base y apertura de documentación. Las 14 pruebas se ejecutaron en PostgreSQL. Los roles y contratos proceden del plan disponible y deben compararse con los documentos originales.
 

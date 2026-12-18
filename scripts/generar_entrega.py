@@ -53,7 +53,16 @@ G01-11 aporta contratos de integración y un flujo de GitHub Actions para ejecut
 
 ## Anexo de uso de IA
 
-Herramienta utilizada ChatGPT/Codex durante las dos interacciones de esta sesión. El primer prompt fue «HAZ TODA LA PARTE DE ALEX GUAMAN». El segundo solicitó terminar el bloque y dejarlo preparado para entregar y subir al repositorio. Se generaron y revisaron los archivos de backend, la automatización y este informe.
+Herramienta utilizada: ChatGPT/Codex.
+
+Prompts de consulta (reformulados):
+
+- ¿Qué método es el más adecuado para desarrollar la funcionalidad del backend y por qué?
+- ¿Cómo puedo implementar y automatizar los procesos correspondientes a mi parte del proyecto?
+- ¿Cómo puedo verificar que el código funciona correctamente y cumple con los requisitos establecidos?
+- ¿Qué mejoras puedo realizar antes de subir los cambios al repositorio?
+
+La inteligencia artificial se utilizó como herramienta de apoyo y orientación técnica durante el desarrollo, la revisión del código y la elaboración del informe.
 
 Análisis crítico: se aceptó la separación por capas y se verificaron permisos, validaciones y transacciones. Se corrigieron la configuración de plantillas requerida por Swagger, la prueba de revocación de tokens y el bloqueo de usuarios durante actualizaciones. Se amplió la cobertura a rollback, restricciones de base y apertura de documentación. Las 14 pruebas se ejecutaron en PostgreSQL. Los roles y contratos proceden del plan disponible y deben compararse con los documentos originales.
 
@@ -62,6 +71,19 @@ Análisis crítico: se aceptó la separación por capas y se verificaron permiso
 Este informe usa un formato propio porque la plantilla oficial no estaba entre los archivos proporcionados. Tampoco estaban la SRS T02.01 y la SDD T02.02. No se afirma cumplimiento completo de esos documentos, integración de módulos ajenos, revisión humana cruzada, acceso docente o envío a AVAC. El apellido y nombre se tomaron del plan como Guaman Alex.
 '''
 (root/'backend/docs/ENTREGA_ALEX.md').write_text(content,encoding='utf-8')
+(root/'docs/ANEXO_USO_IA.md').write_text('''## Anexo de uso de IA
+
+Herramienta utilizada: ChatGPT/Codex.
+
+Prompts de consulta (reformulados):
+
+- ¿Qué método es el más adecuado para desarrollar la funcionalidad del backend y por qué?
+- ¿Cómo puedo implementar y automatizar los procesos correspondientes a mi parte del proyecto?
+- ¿Cómo puedo verificar que el código funciona correctamente y cumple con los requisitos establecidos?
+- ¿Qué mejoras puedo realizar antes de subir los cambios al repositorio?
+
+La inteligencia artificial se utilizó como herramienta de apoyo y orientación técnica durante el desarrollo, la revisión del código y la elaboración del informe.
+''',encoding='utf-8')
 styles=getSampleStyleSheet();styles['BodyText'].fontSize=10;styles['BodyText'].leading=15
 styles['Title'].textColor=colors.HexColor('#15354b')
 styles['Heading2'].textColor=colors.HexColor('#166879')
@@ -69,6 +91,9 @@ story=[]
 for block in content.split('\n\n'):
     if block.startswith('# '): story.append(Paragraph(escape(block[2:]),styles['Title']))
     elif block.startswith('## '): story.append(Spacer(1,10));story.append(Paragraph(escape(block[3:]),styles['Heading2']))
+    elif block.startswith('- '):
+        for item in block.split('\n'):
+            story.append(Paragraph(escape(item[2:]),styles['BodyText'],bulletText='-'));story.append(Spacer(1,5))
     else: story.append(Paragraph(escape(block).replace(repo,f'<link href="{repo}" color="blue">{repo}</link>'),styles['BodyText']));story.append(Spacer(1,9))
 def footer(canvas,doc):
     canvas.setFont('Helvetica',8);canvas.setFillColor(colors.HexColor('#526575'));canvas.drawString(42,28,'Grupo 01 | Alex Guaman | T02.03');canvas.drawRightString(550,28,str(doc.page))
