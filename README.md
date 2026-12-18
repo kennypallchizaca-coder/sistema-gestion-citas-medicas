@@ -1,13 +1,56 @@
-# SAAS-ING-SOFTWARE
+# Sistema de Gestión de Citas Médicas
 
-Sistema de gestión de citas médicas del Grupo 01. Entrega del bloque de Alex Guaman para T02.03.
+Backend para la gestión de un consultorio ambulatorio de una sola sede, desarrollado por el Grupo 01 para Ingeniería de Software, T02.03.
 
-- [Guía para desarrollar e integrar los módulos](CONTRIBUTING.md)
-- [Tareas del equipo](https://github.com/kennypallchizaca-coder/SAAS-ING-SOFTWARE/issues)
-- [Instalación, Swagger y contratos](backend/README.md)
-- [Informe y trazabilidad de Alex](backend/docs/ENTREGA_ALEX.md)
-- [PDF individual](output/pdf/T02_03_Grupo01_GuamanAlex.pdf)
-- [Pruebas y evidencia](backend/docs/VERIFICACION.md)
-- [Backlog del grupo](02_Backlog_editable.csv)
+## Estado del proyecto
 
-Código de Alex implementado en backend. Los módulos de registros, agenda, clínica y caja se integran cuando sus responsables los entreguen. La SRS, la SDD y la plantilla oficial no están incluidas entre los archivos recibidos.
+La infraestructura y el módulo de seguridad de Alex Guaman están implementados. Incluyen autenticación, usuarios, perfiles, parámetros y auditoría. Se verificaron 14 pruebas automatizadas con PostgreSQL y el flujo de GitHub Actions. Los módulos de registros, agenda, clínica y caja están preparados para que cada responsable incorpore su implementación.
+
+## Empezar
+
+1. Seguir [la instalación y configuración](docs/INSTALACION.md).
+2. Consultar [el reparto y las indicaciones para contribuir](docs/CONTRIBUIR.md).
+3. Tomar la [tarea correspondiente en GitHub](https://github.com/kennypallchizaca-coder/SAAS-ING-SOFTWARE/issues) y trabajar en una rama propia.
+
+Todas las indicaciones están reunidas en [docs](docs/README.md).
+
+## Tecnologías
+
+Python 3.12, Django, Django REST Framework, PostgreSQL y drf-spectacular para OpenAPI y Swagger. Las versiones utilizadas están fijadas en [requirements.txt](backend/requirements.txt).
+
+## Organización
+
+```text
+backend/
+  config/       Configuración y rutas de Django
+  core/         Usuarios, perfiles, parámetros y auditoría
+  registros/    Módulo de Miguel Vanegas
+  agenda/       Módulo de José Vanegas
+  clinica/      Módulo de Geovanni Zuñiga
+  caja/         Módulo de Daniel Guanga
+  docs/         OpenAPI y evidencias técnicas
+docs/          Guías, planificación y backlog
+output/pdf/     Informes individuales
+scripts/        Generación de documentos
+.github/        Pruebas automáticas y plantillas
+```
+
+## Equipo
+
+| Integrante | Responsabilidad |
+|---|---|
+| Alex Guaman | Infraestructura, seguridad, configuración e integración |
+| Miguel Vanegas | Pacientes, receptores, médicos y verificación integrada |
+| José Vanegas | Disponibilidad y citas |
+| Geovanni Zuñiga | Consulta, historia y documentos clínicos |
+| Daniel Guanga | Caja, contabilidad y reportes |
+
+## Documentación y entrega
+
+- [Índice de documentación](docs/README.md)
+- [Backlog con tareas del grupo](docs/02_Backlog_editable.csv)
+- [Verificación y evidencia de pruebas](backend/docs/VERIFICACION.md)
+- [Informe de Alex](backend/docs/ENTREGA_ALEX.md)
+- [PDF individual de Alex](output/pdf/T02_03_Grupo01_GuamanAlex.pdf)
+
+La SRS, la SDD y la plantilla oficial no estaban entre los archivos recibidos. La integración del sistema completo depende de los módulos del equipo.

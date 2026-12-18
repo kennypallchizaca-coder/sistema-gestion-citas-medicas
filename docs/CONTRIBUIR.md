@@ -2,7 +2,7 @@
 
 ## Inicio
 
-Clonar el repositorio y seguir backend/README.md para instalar Python 3.12, dependencias y PostgreSQL. Ejecutar los comandos desde backend. La documentación de servicios está en /api/docs/.
+Clonar el repositorio y seguir [la guía de instalación](INSTALACION.md) para instalar Python 3.12, dependencias y PostgreSQL. Ejecutar los comandos desde backend. La documentación de servicios está en /api/docs/.
 
 ```powershell
 git clone https://github.com/kennypallchizaca-coder/SAAS-ING-SOFTWARE.git
@@ -16,7 +16,7 @@ docker compose up -d --wait
 python manage.py migrate
 ```
 
-Para crear el usuario ficticio y arrancar el servidor seguir backend/README.md. Cada persona utiliza una rama propia y vincula su PR con la tarea correspondiente.
+Para crear el usuario ficticio y arrancar el servidor seguir [la guía de instalación](INSTALACION.md). Cada persona utiliza una rama propia y vincula su PR con la tarea correspondiente.
 
 ## Reparto y dependencias
 
@@ -35,7 +35,7 @@ Consultar los criterios completos en las issues y en 02_Backlog_editable.csv. La
 
 Crear models.py, repositories.py, services.py, serializers.py, views.py, urls.py y tests.py en la carpeta del módulo. Añadir __init__.py y migrations/__init__.py. Registrar la app en INSTALLED_APPS dentro de config/settings.py y sus rutas mediante include en config/urls.py. Crear migraciones con `python manage.py makemigrations nombre_modulo` y aplicarlas con `python manage.py migrate`. Revisar con el equipo las relaciones antes de crear migraciones que dependan de otra app.
 
-Los controladores validan entradas y llaman servicios. Los servicios aplican reglas y transacciones. Los repositorios concentran consultas de modelos. Usar settings.AUTH_USER_MODEL para relaciones con usuarios. El perfil y los permisos de infraestructura están en core. Consultar el contrato de duración y auditoría en backend/README.md. Los perfiles de cada módulo deben comprobarse en el servidor y también debe verificarse la relación del actor con el recurso.
+Los controladores validan entradas y llaman servicios. Los servicios aplican reglas y transacciones. Los repositorios concentran consultas de modelos. Usar settings.AUTH_USER_MODEL para relaciones con usuarios. El perfil y los permisos de infraestructura están en core. Consultar el contrato de duración y auditoría en [la guía de instalación](INSTALACION.md). Los perfiles de cada módulo deben comprobarse en el servidor y también debe verificarse la relación del actor con el recurso.
 
 ## Antes de abrir un PR
 
@@ -51,4 +51,4 @@ Incluir código, migraciones, datos ficticios, pruebas de validación y permisos
 
 ## Documentos del proyecto
 
-El plan de trabajo y el backlog están en la raíz. El código está en backend. La documentación técnica está en backend/docs. El PDF individual de Alex está en output/pdf. Los demás integrantes deben conservar sus propios informes. La SRS, la SDD y la plantilla oficial deben incorporarse cuando el equipo disponga de ellas con autorización.
+El plan de trabajo, el backlog y las indicaciones están en docs. El código está en backend. La documentación técnica está en backend/docs. El PDF individual de Alex está en output/pdf. Los demás integrantes deben conservar sus propios informes. La SRS, la SDD y la plantilla oficial deben incorporarse cuando el equipo disponga de ellas con autorización.
