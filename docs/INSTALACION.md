@@ -37,6 +37,6 @@ La duración está en Parameter con ID 1. Agenda debe copiar duration_minutes a 
 
 ## Alcance pendiente
 
-No se encontraron SRS T02.01, SDD T02.02 ni plantilla oficial. Repositorio asignado https://github.com/kennypallchizaca-coder/SAAS-ING-SOFTWARE. DA1–DA4 y S1–S4 necesitan contrastarse con esos documentos. Los permisos del docente y módulos de los demás integrantes requieren sus recursos correspondientes. No se ha enviado nada a AVAC. La integración completa G01-11 depende de esos módulos. btree_gist y restricciones de solapamiento corresponden a Agenda y deben incorporarse con su migración.
+No se encontraron SRS T02.01, SDD T02.02 ni plantilla oficial. Repositorio asignado https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas. DA1–DA4 y S1–S4 necesitan contrastarse con esos documentos. Los permisos del docente y módulos de los demás integrantes requieren sus recursos correspondientes. No se ha enviado nada a AVAC. La integración completa G01-11 depende de esos módulos. btree_gist y restricciones de solapamiento corresponden a Agenda y deben incorporarse con su migración.
 
 Configuración local de desarrollo. Antes de publicar definir una clave aleatoria, HTTPS, hosts y secretos propios. No usar datos reales en la demo.

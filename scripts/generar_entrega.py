@@ -5,7 +5,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib import colors
 from xml.sax.saxutils import escape
 root=Path(__file__).resolve().parent.parent
-repo='https://github.com/kennypallchizaca-coder/SAAS-ING-SOFTWARE'
+repo='https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas'
 conclusion='''La implementación del bloque de Alex Guaman estableció una base para el sistema de gestión de citas médicas del Grupo 01. La estructura organiza los modelos, repositorios, servicios y controladores para facilitar la incorporación de los módulos asignados a los demás integrantes. La configuración utiliza PostgreSQL y conserva migraciones reproducibles, dependencias fijadas y documentación de arranque.
 
 La autenticación permite identificar al usuario y aplicar permisos de servidor. La administración de perfiles controla el acceso a usuarios, parámetros y auditoría. Las pruebas verifican la denegación de operaciones no autorizadas, el rechazo de contraseñas débiles, la desactivación de cuentas y la revocación de tokens. También comprueban restricciones de duración y reversión de cambios cuando falla el registro de auditoría.

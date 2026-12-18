@@ -10,7 +10,7 @@ La infraestructura y el módulo de seguridad de Alex Guaman están implementados
 
 1. Seguir [la instalación y configuración](docs/INSTALACION.md).
 2. Consultar [el reparto y las indicaciones para contribuir](docs/CONTRIBUIR.md).
-3. Tomar la [tarea correspondiente en GitHub](https://github.com/kennypallchizaca-coder/SAAS-ING-SOFTWARE/issues) y trabajar en una rama propia.
+3. Tomar la [tarea correspondiente en GitHub](https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas/issues) y trabajar en una rama propia.
 
 Todas las indicaciones están reunidas en [docs](docs/README.md).
 
@@ -29,8 +29,7 @@ backend/
   clinica/      Módulo de Geovanni Zuñiga
   caja/         Módulo de Daniel Guanga
   docs/         OpenAPI y evidencias técnicas
-docs/          Guías, planificación y backlog
-docs/*.pdf      Informes individuales
+docs/           Guías, planificación, backlog e informes PDF
 scripts/        Generación de documentos
 .github/        Pruebas automáticas y plantillas
 ```

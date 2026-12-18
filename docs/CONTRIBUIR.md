@@ -5,8 +5,8 @@
 Clonar el repositorio y seguir [la guía de instalación](INSTALACION.md) para instalar Python 3.12, dependencias y PostgreSQL. Ejecutar los comandos desde backend. La documentación de servicios está en /api/docs/.
 
 ```powershell
-git clone https://github.com/kennypallchizaca-coder/SAAS-ING-SOFTWARE.git
-cd SAAS-ING-SOFTWARE
+git clone https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas.git
+cd sistema-gestion-citas-medicas
 git switch -c feature/nombre-modulo
 cd backend
 python -m venv .venv

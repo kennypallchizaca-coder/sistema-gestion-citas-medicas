@@ -2,7 +2,7 @@
 
 Grupo 01 · Ingeniería de Software · T02.03
 
-Repositorio https://github.com/kennypallchizaca-coder/SAAS-ING-SOFTWARE
+Repositorio https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas
 
 Integrantes según el plan recibido: Alex Guaman, Miguel Vanegas, José Vanegas, Geovanni Zuñiga y Daniel Guanga.
 
