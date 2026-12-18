@@ -1,0 +1,60 @@
+from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction, IntegrityError
+from rest_framework.exceptions import AuthenticationFailed, ValidationError, NotFound
+from rest_framework.authtoken.models import Token
+from . import repositories as repo
+
+def login(username,password):
+    user=authenticate(username=username,password=password)
+    if user is None: raise AuthenticationFailed('Credenciales inválidas o usuario inactivo.')
+    token,_=Token.objects.get_or_create(user=user)
+    repo.audit(user,'LOGIN','user',user.pk)
+    return token.key
+
+def list_users(): return repo.users()
+def get_user(pk):
+    try: return repo.user_by_id(pk)
+    except repo.User.DoesNotExist: raise NotFound('Usuario inexistente.')
+
+@transaction.atomic
+def save_user(actor,data,pk=None):
+    if pk:
+        try: user=repo.locked_user(pk)
+        except repo.User.DoesNotExist: raise NotFound('Usuario inexistente.')
+    else: user=repo.User()
+    password=data.pop('password',None)
+    role=data.pop('role',None)
+    for key,value in data.items(): setattr(user,key,value)
+    if password:
+        try: validate_password(password,user)
+        except DjangoValidationError as exc: raise ValidationError({'password':exc.messages})
+        user.set_password(password)
+    elif not pk: raise ValidationError({'password':'Campo obligatorio.'})
+    try:
+        with transaction.atomic(): user.save()
+    except IntegrityError: raise ValidationError({'username':'El usuario ya existe.'})
+    if role: repo.profile(user,role)
+    if password or not user.is_active: repo.revoke_tokens(user)
+    repo.audit(actor,'USER_UPDATED' if pk else 'USER_CREATED','user',user.pk,{'fields':sorted(data.keys()),'role':role,'password_changed':bool(password)})
+    return user
+
+def get_parameter(): return repo.parameter()
+@transaction.atomic
+def change_parameter(actor,minutes):
+    if minutes<=0: raise ValidationError({'duration_minutes':'Debe ser positiva.'})
+    value=repo.lock_parameter()
+    previous=value.duration_minutes
+    value.duration_minutes=minutes
+    value.save()
+    repo.audit(actor,'PARAMETER_UPDATED','parameter',value.pk,{'before':previous,'after':minutes})
+    return value
+
+def audit_events(filters):
+    result=repo.events()
+    for field in ['actor_id','action','entity']:
+        if filters.get(field): result=result.filter(**{field:filters[field]})
+    if filters.get('since'): result=result.filter(created_at__gte=filters['since'])
+    if filters.get('until'): result=result.filter(created_at__lte=filters['until'])
+    return result

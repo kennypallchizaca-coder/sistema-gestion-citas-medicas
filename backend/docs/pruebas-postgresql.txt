@@ -1,0 +1,51 @@
+Creating test database for alias 'default' ('test_consultorio')...
+
+Found 14 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: drf_spectacular, rest_framework
+  Apply all migrations: auth, authtoken, contenttypes, core
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying authtoken.0001_initial... OK
+  Applying authtoken.0002_auto_20160226_1747... OK
+  Applying authtoken.0003_tokenproxy... OK
+  Applying authtoken.0004_alter_tokenproxy_options... OK
+test_audit_read_only_and_filters (core.tests.SecurityTests.test_audit_read_only_and_filters) ... ok
+test_authentication_and_roles (core.tests.SecurityTests.test_authentication_and_roles) ... ok
+test_deactivation_revokes_token (core.tests.SecurityTests.test_deactivation_revokes_token) ... ok
+test_inactive_login (core.tests.SecurityTests.test_inactive_login) ... ok
+test_invalid_audit_filter (core.tests.SecurityTests.test_invalid_audit_filter) ... ok
+test_operator_cannot_modify_sensitive_resources (core.tests.SecurityTests.test_operator_cannot_modify_sensitive_resources) ... ok
+test_parameter_database_constraint (core.tests.SecurityTests.test_parameter_database_constraint) ... ok
+test_parameter_validation_and_history (core.tests.SecurityTests.test_parameter_validation_and_history) ... ok
+test_password_change_revokes_token (core.tests.SecurityTests.test_password_change_revokes_token) ... ok
+test_schema_and_swagger (core.tests.SecurityTests.test_schema_and_swagger) ... ok
+test_unknown_user (core.tests.SecurityTests.test_unknown_user) ... ok
+test_user_creation_and_audit (core.tests.SecurityTests.test_user_creation_and_audit) ... ok
+test_user_transaction_rolls_back_on_audit_failure (core.tests.SecurityTests.test_user_transaction_rolls_back_on_audit_failure) ... ok
+test_weak_password_is_rejected (core.tests.SecurityTests.test_weak_password_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 11.641s
+
+OK
+Destroying test database for alias 'default' ('test_consultorio')...
+
+  Applying core.0001_initial... OK
+System check identified no issues (0 silenced).
