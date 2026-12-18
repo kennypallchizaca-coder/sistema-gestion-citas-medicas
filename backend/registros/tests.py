@@ -181,10 +181,17 @@ class PermisoTests(RegistrosBase):
     RUTAS=['/api/pacientes/','/api/colaboradores/','/api/medicos/']
     def test_sin_token_401(self):
         for ruta in self.RUTAS: self.assertEqual(self.client.get(ruta).status_code,401)
-    def test_caja_sin_acceso(self):
+    def test_caja_solo_lee_pacientes_y_receptores(self):
         pk=self.crear_paciente().data['id']
+        receptor=self.crear_receptor(pk).data['id']
         self.client.force_authenticate(self.caja)
-        for ruta in self.RUTAS+[f'/api/pacientes/{pk}/receptores/']:
+        for ruta in ['/api/pacientes/',f'/api/pacientes/{pk}/',f'/api/pacientes/{pk}/receptores/']:
+            self.assertEqual(self.client.get(ruta).status_code,200)
+        self.assertEqual(self.client.post('/api/pacientes/',{**PACIENTE,'tipo_documento':'PASAPORTE'},format='json').status_code,403)
+        self.assertEqual(self.client.patch(f'/api/pacientes/{pk}/',{'nombres':'Otro'},format='json').status_code,403)
+        self.assertEqual(self.client.post(f'/api/pacientes/{pk}/receptores/',{**RECEPTOR,'identificacion':'1'},format='json').status_code,403)
+        self.assertEqual(self.client.patch(f'/api/pacientes/{pk}/receptores/{receptor}/',{'direccion':'Otra'},format='json').status_code,403)
+        for ruta in ['/api/colaboradores/','/api/medicos/']:
             self.assertEqual(self.client.get(ruta).status_code,403)
             self.assertEqual(self.client.post(ruta,{},format='json').status_code,403)
     def test_doctor_lee_pacientes(self):

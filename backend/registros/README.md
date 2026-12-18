@@ -58,11 +58,11 @@ Todos requieren `Authorization: Token <token>`. Sin token: **401**. Con token pe
 
 | Método y ruta | Roles | Respuestas |
 |---|---|---|
-| `GET /api/pacientes/` | ADMIN, RECEPTION, DOCTOR | 200 (paginado) |
+| `GET /api/pacientes/` | ADMIN, RECEPTION, DOCTOR, CASHIER | 200 (paginado) |
 | `POST /api/pacientes/` | ADMIN, RECEPTION | 201 · 400 |
-| `GET /api/pacientes/{id}/` | ADMIN, RECEPTION, DOCTOR | 200 · 404 |
+| `GET /api/pacientes/{id}/` | ADMIN, RECEPTION, DOCTOR, CASHIER | 200 · 404 |
 | `PATCH /api/pacientes/{id}/` | ADMIN, RECEPTION | 200 · 400 · 404 |
-| `GET /api/pacientes/{paciente_id}/receptores/` | ADMIN, RECEPTION, DOCTOR | 200 (paginado) · 404 |
+| `GET /api/pacientes/{paciente_id}/receptores/` | ADMIN, RECEPTION, DOCTOR, CASHIER | 200 (paginado) · 404 |
 | `POST /api/pacientes/{paciente_id}/receptores/` | ADMIN, RECEPTION | 201 · 400 · 404 |
 | `PATCH /api/pacientes/{paciente_id}/receptores/{id}/` | ADMIN, RECEPTION | 200 · 400 · 404 (también si el receptor es de otro paciente) |
 | `GET /api/colaboradores/` | ADMIN, RECEPTION | 200 (paginado; incluye médicos) |
@@ -76,7 +76,7 @@ Todos requieren `Authorization: Token <token>`. Sin token: **401**. Con token pe
 | `PATCH /api/medicos/{id}/` | ADMIN | 200 · 400 · 404 |
 | `POST /api/medicos/{id}/desactivar/` | ADMIN | 200 · 404 |
 
-CASHIER no tiene acceso a ninguna ruta del módulo. Enviar `usuario_id` sin ser ADMIN devuelve **403**, aunque el rol pueda escribir en esa ruta.
+CASHIER solo puede leer pacientes y receptores, para emitir comprobantes (RF17); no puede escribir en ellos ni ver colaboradores o médicos. Enviar `usuario_id` sin ser ADMIN devuelve **403**, aunque el rol pueda escribir en esa ruta.
 Errores: validación como `{campo: [mensajes]}`; errores generales como `{"detail": "..."}`.
 
 ## Contrato para otros módulos

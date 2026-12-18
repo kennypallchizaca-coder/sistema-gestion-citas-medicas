@@ -14,8 +14,9 @@ class _PorRol(BasePermission):
         user=request.user
         if not (user and user.is_authenticated and user.is_active): return False
         return _rol(user) in (self.lectura if request.method in SAFE_METHODS else self.escritura)
+# Caja lee pacientes y receptores para emitir comprobantes (RF17); no son datos clínicos (RF22).
 class AccesoPacientes(_PorRol):
-    lectura=('ADMIN','RECEPTION','DOCTOR'); escritura=('ADMIN','RECEPTION')
+    lectura=('ADMIN','RECEPTION','DOCTOR','CASHIER'); escritura=('ADMIN','RECEPTION')
 class AccesoColaboradores(_PorRol):
     lectura=('ADMIN','RECEPTION'); escritura=('ADMIN',)
 
