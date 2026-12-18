@@ -2,6 +2,8 @@
 
 Sistema de gestión de citas médicas del Grupo 01. Entrega del bloque de Alex Guaman para T02.03.
 
+- [Guía para desarrollar e integrar los módulos](CONTRIBUTING.md)
+- [Tareas del equipo](https://github.com/kennypallchizaca-coder/SAAS-ING-SOFTWARE/issues)
 - [Instalación, Swagger y contratos](backend/README.md)
 - [Informe y trazabilidad de Alex](backend/docs/ENTREGA_ALEX.md)
 - [PDF individual](output/pdf/T02_03_Grupo01_GuamanAlex.pdf)

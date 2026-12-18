@@ -1,7 +1,0 @@
-Compañeros, ya revisé la guía de la T02.03 y les paso el reparto que propongo para el backend de citas.
-
-Yo me encargo del repositorio, Django REST Framework, PostgreSQL, Swagger y la integración. También tomo usuarios, perfiles, parámetros y auditoría. Miguel, pacientes, receptores y médicos. José, disponibilidad y citas. Geovanni, consultas, documentos e historia clínica. Daniel, cuentas, caja y reportes.
-
-La idea es dejar la base lista el viernes, integrar los módulos el domingo y reservar el lunes para probar, revisar el PDF y subirlo. Cada uno deja sus tareas y PR vinculados en el repo, prueba sus servicios y sube su PDF individual. El AVAC cierra el lunes 21 a las 19:59; apuntemos a enviarlo antes de las 18:00.
-
-Si ven que un bloque depende de otro o necesitan mover algo del reparto, lo conversamos antes de arrancar.
