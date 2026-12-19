@@ -198,7 +198,7 @@ def cancelar_cita(actor, pk, motivo):
 
 
 def consultar_por_cedula(cedula):
-    from registros.validadores import cedula_valida
-    if not cedula_valida(cedula):
+    from .validadores import cedula_valida_agenda
+    if not cedula_valida_agenda(cedula):
         raise ValidationError({'cedula': 'Cédula ecuatoriana inválida.'})
     return repo.citas_por_cedula(cedula)

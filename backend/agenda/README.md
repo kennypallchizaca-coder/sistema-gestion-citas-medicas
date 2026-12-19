@@ -165,6 +165,8 @@ Authorization: Token <token>
 
 El ejemplo usa una cédula ficticia.
 
+**Compatibilidad temporal:** mientras se integra la actualización de `registros`, la consulta de Agenda acepta cédulas válidas con prefijo `30` mediante `agenda.validadores`. El registro de pacientes sigue usando el validador de `registros` y necesita esa actualización para aceptar el mismo prefijo. Tras integrar la rama de Registros, se debe retirar esta compatibilidad temporal y volver a usar directamente el validador compartido.
+
 
 ## Declaración de uso de inteligencia artificial
 
