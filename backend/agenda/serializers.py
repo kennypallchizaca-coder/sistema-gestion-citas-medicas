@@ -42,3 +42,13 @@ class CitaOutput(serializers.ModelSerializer):
         from .models import Cita
         model = Cita
         fields = ('id', 'paciente', 'medico', 'inicio', 'fin', 'duracion_minutos', 'motivo', 'estado')
+
+
+class ReprogramacionInput(EntradaEstricta):
+    medico = serializers.IntegerField(min_value=1)
+    inicio = serializers.DateTimeField()
+    motivo = serializers.CharField(allow_blank=False, trim_whitespace=True)
+
+
+class CancelacionInput(EntradaEstricta):
+    motivo = serializers.CharField(allow_blank=False, trim_whitespace=True)

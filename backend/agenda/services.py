@@ -108,3 +108,77 @@ def reservar_cita(actor, data):
         if nombre in ('cita_medico_sin_solapamiento', 'cita_paciente_sin_solapamiento'):
             raise ConflictoCita() from exc
         raise
+
+
+class _MedicoCambiado(Exception):
+    pass
+
+
+def _bloquear_cita_y_medicos(pk, destino=None):
+    medico_actual = repo.medico_de_cita(pk)
+    if medico_actual is None:
+        raise NotFound('Cita inexistente.')
+    medicos = {}
+    for medico_id in sorted({medico_actual, destino} - {None}):
+        medicos[medico_id] = _medico_bloqueado(medico_id)
+    try:
+        cita = repo.cita_bloqueada(pk)
+    except repo.Cita.DoesNotExist:
+        raise NotFound('Cita inexistente.')
+    if cita.medico_id != medico_actual:
+        raise _MedicoCambiado()
+    if cita.estado != repo.Cita.Estado.PENDIENTE:
+        raise ValidationError({'detail': 'Solo se pueden modificar citas pendientes.'})
+    return cita, medicos
+
+
+def reprogramar_cita(actor, pk, data):
+    from datetime import timedelta
+    from django.db import IntegrityError
+
+    while True:
+        try:
+            with transaction.atomic():
+                cita, medicos = _bloquear_cita_y_medicos(pk, data['medico'])
+                medico = medicos[data['medico']]
+                if not medico.activo:
+                    raise ValidationError({'medico': 'El médico está inactivo.'})
+                inicio = data['inicio']
+                try:
+                    fin = inicio + timedelta(minutes=cita.duracion_minutos)
+                except OverflowError:
+                    raise ValidationError({'inicio': 'La fecha excede el rango permitido.'})
+                if not repo.cubre_atencion(medico.pk, inicio, fin):
+                    raise ValidationError({'inicio': 'La cita debe estar contenida en un intervalo de atención.'})
+                if repo.existe_bloqueo(medico.pk, inicio, fin):
+                    raise ValidationError({'inicio': 'El horario tiene un bloqueo.'})
+                anterior = {'medico': cita.medico_id, 'inicio': cita.inicio.isoformat(), 'fin': cita.fin.isoformat()}
+                cita.medico, cita.inicio, cita.fin = medico, inicio, fin
+                cita.save(update_fields=['medico', 'inicio', 'fin'])
+                nuevo = {'medico': medico.pk, 'inicio': inicio.isoformat(), 'fin': fin.isoformat()}
+                core_repo.audit(actor, 'CITA_REPROGRAMADA', 'cita', cita.pk,
+                                {'anterior': anterior, 'nuevo': nuevo, 'motivo': data['motivo']})
+                return cita
+        except _MedicoCambiado:
+            continue
+        except IntegrityError as exc:
+            nombre = getattr(getattr(exc.__cause__, 'diag', None), 'constraint_name', None)
+            if nombre in ('cita_medico_sin_solapamiento', 'cita_paciente_sin_solapamiento'):
+                raise ConflictoCita() from exc
+            raise
+
+
+def cancelar_cita(actor, pk, motivo):
+    while True:
+        try:
+            with transaction.atomic():
+                cita, _ = _bloquear_cita_y_medicos(pk)
+                cita.estado = repo.Cita.Estado.CANCELADA
+                cita.motivo_cancelacion = motivo
+                cita.save(update_fields=['estado', 'motivo_cancelacion'])
+                core_repo.audit(actor, 'CITA_CANCELADA', 'cita', cita.pk,
+                                {'motivo': motivo, 'estado_anterior': repo.Cita.Estado.PENDIENTE,
+                                 'estado_nuevo': repo.Cita.Estado.CANCELADA})
+                return cita
+        except _MedicoCambiado:
+            continue

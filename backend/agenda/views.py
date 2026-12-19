@@ -58,3 +58,28 @@ class Reservas(APIView):
         except services.ConflictoCita:
             return Response({'detail': 'El médico o el paciente ya tiene una cita en ese horario.'}, status=status.HTTP_409_CONFLICT)
         return Response(serializers.CitaOutput(cita).data, status=status.HTTP_201_CREATED)
+
+
+class ReprogramarCita(APIView):
+    permission_classes = [AccesoDisponibilidad]
+
+    @extend_schema(request=serializers.ReprogramacionInput, responses={200: serializers.CitaOutput, 400: None, 401: None, 403: None, 404: None, 409: None})
+    def post(self, request, pk):
+        entrada = serializers.ReprogramacionInput(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            cita = services.reprogramar_cita(request.user, pk, entrada.validated_data)
+        except services.ConflictoCita:
+            return Response({'detail': 'El médico o el paciente ya tiene una cita en ese horario.'}, status=status.HTTP_409_CONFLICT)
+        return Response(serializers.CitaOutput(cita).data)
+
+
+class CancelarCita(APIView):
+    permission_classes = [AccesoDisponibilidad]
+
+    @extend_schema(request=serializers.CancelacionInput, responses={200: serializers.CitaOutput, 400: None, 401: None, 403: None, 404: None})
+    def post(self, request, pk):
+        entrada = serializers.CancelacionInput(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        cita = services.cancelar_cita(request.user, pk, entrada.validated_data['motivo'])
+        return Response(serializers.CitaOutput(cita).data)

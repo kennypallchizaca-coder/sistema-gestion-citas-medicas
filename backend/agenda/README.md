@@ -8,7 +8,8 @@ Responsable: José Vanegas. Este módulo gestiona los horarios de los médicos y
 | --- | --- |
 | RF07: disponibilidad | Crear, listar, modificar y eliminar intervalos de atención y bloqueo. |
 | RF08: reserva | Reservar una cita con control de disponibilidad y solapamientos. |
-| RF09–RF11 | Reprogramación, cancelación y consulta por cédula pendientes de los siguientes bloques. |
+| RF09–RF10 | Reprogramar y cancelar citas pendientes con auditoría. |
+| RF11 | Consulta por cédula pendiente del siguiente bloque. |
 
 ## Datos y reglas
 
@@ -39,6 +40,8 @@ Obtén el token mediante `POST /api/auth/login/`. En Swagger, disponible en `/ap
 | PATCH | `/api/agenda/disponibilidades/{id}/` | Modificar inicio, fin o tipo. | `200` |
 | DELETE | `/api/agenda/disponibilidades/{id}/` | Eliminar un intervalo. | `204` |
 | POST | `/api/agenda/citas/` | Reservar una cita. | `201` |
+| POST | `/api/agenda/citas/{id}/reprogramar/` | Cambiar médico y horario de una cita pendiente. | `200` |
+| POST | `/api/agenda/citas/{id}/cancelar/` | Cancelar una cita pendiente con motivo. | `200` |
 
 Un intervalo inexistente en `PATCH` o `DELETE` devuelve `404`. Los datos inválidos, la falta de cobertura y los bloqueos incompatibles devuelven `400`. Una reserva que cruza una cita no cancelada por médico o paciente devuelve `409`.
 
@@ -111,3 +114,36 @@ El 19 de diciembre de 2026 se inició el servidor Django y se probaron las sigui
 | Repetir la reserva para el mismo horario | `409`; se rechazó el cruce de horario. |
 
 Al finalizar se detuvo el servidor y se eliminó la base temporal. Los demás casos se verifican mediante las pruebas automatizadas.
+
+
+## Reprogramación y cancelación (RF09–RF10)
+
+Ambas operaciones requieren token y perfil `ADMIN` o `RECEPTION`, y solo admiten citas en estado `PENDIENTE`. Las citas `ATENDIDA` y `CANCELADA` no se pueden modificar con estas operaciones.
+
+Para reprogramar, envía el médico de destino, el nuevo inicio y el motivo:
+
+```http
+POST /api/agenda/citas/1/reprogramar/
+Authorization: Token <token>
+Content-Type: application/json
+```
+
+```json
+{"medico": 1, "inicio": "2027-01-15T10:00:00-05:00", "motivo": "Cambio de horario"}
+```
+
+La operación conserva el identificador y la duración original, incluso si cambió el parámetro general. Comprueba que el médico esté activo, que el nuevo intervalo esté cubierto por atención y libre de bloqueos, y que no cruce otras citas no canceladas del médico o paciente. Si falla, la cita conserva su horario original. Un cruce devuelve `409`.
+
+Para cancelar, envía un motivo no vacío:
+
+```http
+POST /api/agenda/citas/1/cancelar/
+Authorization: Token <token>
+Content-Type: application/json
+```
+
+```json
+{"motivo": "El paciente no puede asistir"}
+```
+
+La cita se conserva con estado `CANCELADA` y su motivo de cancelación; el horario queda libre para futuras reservas. Ambas operaciones guardan un evento de auditoría en la misma transacción; la reprogramación registra los horarios anterior y nuevo. Devuelven `400` ante una validación o estado inválido, `401` sin autenticación, `403` sin permiso y `404` si la cita no existe. Ambas respuestas exitosas incluyen la cita actualizada.

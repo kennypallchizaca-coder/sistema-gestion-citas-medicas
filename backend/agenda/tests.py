@@ -264,3 +264,105 @@ class ReservasSimultaneasTests(TransactionTestCase):
                                                      ('/api/agenda/disponibilidades/', bloqueo)]))
         self.assertEqual(sorted(resultados), [201, 400])
         self.assertEqual(Cita.objects.count() + Disponibilidad.objects.filter(tipo='BLOQUEO').count(), 1)
+
+
+class CambiosCitaAPITests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user(username='cambios')
+        Profile.objects.create(user=self.usuario, role=Profile.Role.RECEPTION)
+        self.token = Token.objects.create(user=self.usuario)
+        self.client = APIClient()
+        self.medico = Medico.objects.create(documento='cam1', nombres='Médico', rol='Medico', especialidad='General', identificador_profesional='cam1')
+        self.paciente = Paciente.objects.create(tipo_documento='CEDULA', numero_documento='cam1', nombres='Paciente', fecha_nacimiento=date(2000, 1, 1), contacto='')
+        self.inicio = (timezone.now() + timedelta(days=1)).replace(microsecond=0)
+        Disponibilidad.objects.create(medico=self.medico, inicio=self.inicio, fin=self.inicio + timedelta(hours=4), tipo='ATENCION')
+        self.cita = Cita.objects.create(medico=self.medico, paciente=self.paciente, inicio=self.inicio, fin=self.inicio + timedelta(minutes=30), duracion_minutos=30, motivo='Control')
+        self.reprogramar = f'/api/agenda/citas/{self.cita.pk}/reprogramar/'
+        self.cancelar = f'/api/agenda/citas/{self.cita.pk}/cancelar/'
+        self.datos = {'medico': self.medico.pk, 'inicio': (self.inicio + timedelta(hours=1)).isoformat(), 'motivo': 'Cambio de horario'}
+
+    def auth(self):
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
+
+    def test_reprogramar_conserva_id_duracion_y_audita(self):
+        self.auth()
+        r = self.client.post(self.reprogramar, self.datos, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.inicio, self.inicio + timedelta(hours=1))
+        self.assertEqual(self.cita.fin, self.inicio + timedelta(hours=1, minutes=30))
+        self.assertEqual(self.cita.duracion_minutos, 30)
+        self.assertEqual(r.data['id'], self.cita.pk)
+        evento = AuditEvent.objects.get(action='CITA_REPROGRAMADA')
+        self.assertEqual(evento.details['motivo'], 'Cambio de horario')
+
+    def test_fallo_reprogramacion_conserva_cita_original(self):
+        self.auth()
+        otro = Paciente.objects.create(tipo_documento='CEDULA', numero_documento='cam2', nombres='Otro', fecha_nacimiento=date(2000, 1, 1), contacto='')
+        inicio = self.inicio + timedelta(hours=1)
+        Cita.objects.create(medico=self.medico, paciente=otro, inicio=inicio, fin=inicio + timedelta(minutes=30), duracion_minutos=30, motivo='Control')
+        self.assertEqual(self.client.post(self.reprogramar, self.datos, format='json').status_code, 409)
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.inicio, self.inicio)
+        self.assertEqual(self.cita.fin, self.inicio + timedelta(minutes=30))
+        self.assertFalse(AuditEvent.objects.filter(action='CITA_REPROGRAMADA').exists())
+
+    def test_cancelar_libera_horario_y_conserva_historial(self):
+        self.auth()
+        self.assertEqual(self.client.post(self.cancelar, {'motivo': 'No puede asistir'}, format='json').status_code, 200)
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.estado, Cita.Estado.CANCELADA)
+        self.assertEqual(self.cita.motivo_cancelacion, 'No puede asistir')
+        self.assertTrue(AuditEvent.objects.filter(action='CITA_CANCELADA', entity_id=str(self.cita.pk)).exists())
+        Cita.objects.create(medico=self.medico, paciente=self.paciente, inicio=self.inicio, fin=self.inicio + timedelta(minutes=30), duracion_minutos=30, motivo='Nueva')
+        self.assertEqual(self.client.post(self.cancelar, {'motivo': 'Otra vez'}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(self.reprogramar, self.datos, format='json').status_code, 400)
+
+    def test_permisos_estados_y_validaciones(self):
+        self.assertEqual(self.client.post(self.cancelar, {'motivo': 'Prueba'}, format='json').status_code, 401)
+        self.auth()
+        self.usuario.profile.role = Profile.Role.CASHIER
+        self.usuario.profile.save()
+        self.assertEqual(self.client.post(self.reprogramar, self.datos, format='json').status_code, 403)
+        self.assertEqual(self.client.post(self.cancelar, {'motivo': 'Prueba'}, format='json').status_code, 403)
+        self.usuario.profile.role = Profile.Role.RECEPTION
+        self.usuario.profile.save()
+        self.assertEqual(self.client.post(self.cancelar, {'motivo': ' '}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(self.reprogramar, dict(self.datos, medico=99999), format='json').status_code, 400)
+        self.cita.estado = Cita.Estado.ATENDIDA
+        self.cita.save()
+        self.assertEqual(self.client.post(self.cancelar, {'motivo': 'Prueba'}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(self.reprogramar, self.datos, format='json').status_code, 400)
+        self.assertEqual(self.client.post('/api/agenda/citas/99999/cancelar/', {'motivo': 'Prueba'}, format='json').status_code, 404)
+
+    def test_cambio_medico_y_rechazo_de_bloqueo(self):
+        self.auth()
+        medico = Medico.objects.create(documento='cam2', nombres='Otro médico', rol='Medico', especialidad='General', identificador_profesional='cam2')
+        Disponibilidad.objects.create(medico=medico, inicio=self.inicio, fin=self.inicio + timedelta(hours=4), tipo='ATENCION')
+        Disponibilidad.objects.create(medico=medico, inicio=self.inicio + timedelta(hours=1), fin=self.inicio + timedelta(hours=2), tipo='BLOQUEO')
+        datos = dict(self.datos, medico=medico.pk)
+        self.assertEqual(self.client.post(self.reprogramar, datos, format='json').status_code, 400)
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.medico_id, self.medico.pk)
+        datos['inicio'] = (self.inicio + timedelta(hours=2)).isoformat()
+        self.assertEqual(self.client.post(self.reprogramar, datos, format='json').status_code, 200)
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.medico_id, medico.pk)
+
+    def test_fallo_auditoria_revierte_cancelacion(self):
+        from unittest.mock import patch
+        from . import services
+        with patch('agenda.services.core_repo.audit', side_effect=RuntimeError('auditoría no disponible')):
+            with self.assertRaises(RuntimeError):
+                services.cancelar_cita(self.usuario, self.cita.pk, 'Prueba')
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.estado, Cita.Estado.PENDIENTE)
+        self.assertEqual(self.cita.motivo_cancelacion, '')
+
+    def test_duracion_no_cambia_con_parametro_actual(self):
+        from core.models import Parameter
+        Parameter.objects.update_or_create(pk=1, defaults={'duration_minutes': 60})
+        self.auth()
+        self.assertEqual(self.client.post(self.reprogramar, self.datos, format='json').status_code, 200)
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.fin - self.cita.inicio, timedelta(minutes=30))

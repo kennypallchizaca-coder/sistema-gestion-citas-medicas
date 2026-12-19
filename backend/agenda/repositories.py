@@ -28,3 +28,11 @@ def existe_bloqueo(medico_id, inicio, fin):
 
 def crear_cita(**datos):
     return Cita.objects.create(**datos)
+
+
+def medico_de_cita(pk):
+    return Cita.objects.filter(pk=pk).values_list('medico_id', flat=True).first()
+
+
+def cita_bloqueada(pk):
+    return Cita.objects.select_for_update().get(pk=pk)
