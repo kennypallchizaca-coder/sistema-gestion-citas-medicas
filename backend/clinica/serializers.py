@@ -79,3 +79,22 @@ class PrescriptionOutput(serializers.Serializer):
     patient_id = serializers.IntegerField(source='consultation.patient_id')
     items = PrescriptionItemOutput(many=True)
     created_at = serializers.DateTimeField()
+
+
+class MedicalOrderCreateInput(serializers.Serializer):
+    order_type = serializers.CharField(max_length=40, required=False, allow_blank=True)
+    description = serializers.CharField(required=False, allow_blank=True)
+    studies = serializers.CharField(required=False, allow_blank=True)
+    indications = serializers.CharField(required=False, allow_blank=True)
+
+
+class MedicalOrderOutput(serializers.Serializer):
+    id = serializers.IntegerField()
+    consultation_id = serializers.IntegerField()
+    doctor_id = serializers.IntegerField(source='consultation.doctor_id')
+    patient_id = serializers.IntegerField(source='consultation.patient_id')
+    order_type = serializers.CharField()
+    description = serializers.CharField()
+    studies = serializers.CharField()
+    indications = serializers.CharField()
+    created_at = serializers.DateTimeField()

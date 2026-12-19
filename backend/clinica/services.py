@@ -4,7 +4,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from core import repositories as core_repo
 from . import integrations, repositories as repo
-from .models import Consultation, Prescription
+from .models import Consultation, MedicalOrder, Prescription
 
 
 class Conflict(APIException):
@@ -255,3 +255,73 @@ def list_prescriptions(actor, consultation_id=None):
     if role == 'ADMIN':
         return repo.all_prescriptions()
     return repo.doctor_prescriptions(actor.pk)
+
+
+@transaction.atomic
+def create_medical_order(actor, consultation_pk, order_type='', description='', studies='', indications=''):
+    _require_doctor(actor)
+    order_type = (order_type or '').strip()
+    description = (description or '').strip()
+    studies = (studies or '').strip()
+    indications = (indications or '').strip()
+    errors = {}
+    if not order_type:
+        errors['order_type'] = ['Este campo no puede estar vacío.']
+    if not description and not studies:
+        errors['description'] = ['Debe indicar una descripción o estudios.']
+        errors['studies'] = ['Debe indicar una descripción o estudios.']
+    if errors:
+        raise ValidationError(errors)
+    consultation = _locked(consultation_pk)
+    _ensure_treating_doctor(consultation, actor)
+    if consultation.status != Consultation.Status.CLOSED:
+        raise Conflict('Solo se puede emitir una orden desde una consulta cerrada.')
+    order = repo.create_medical_order(
+        consultation=consultation,
+        order_type=order_type,
+        description=description,
+        studies=studies,
+        indications=indications,
+    )
+    core_repo.audit(
+        actor,
+        'MEDICAL_ORDER_CREATED',
+        'medical_order',
+        order.pk,
+        {
+            'consultation_id': consultation.pk,
+            'patient_id': consultation.patient_id,
+            'order_type': order.order_type,
+        },
+    )
+    return repo.medical_order_by_id(order.pk)
+
+
+def get_medical_order(actor, pk):
+    role = _role(actor)
+    if role not in ('DOCTOR', 'ADMIN'):
+        raise PermissionDenied('No tiene permiso para ver órdenes médicas.')
+    try:
+        order = repo.medical_order_by_id(pk)
+    except MedicalOrder.DoesNotExist:
+        raise NotFound('Orden médica inexistente.')
+    if role == 'DOCTOR' and order.consultation.doctor_id != actor.pk:
+        raise PermissionDenied('Solo el médico tratante puede ver esta orden médica.')
+    return order
+
+
+def list_medical_orders(actor, consultation_id=None):
+    role = _role(actor)
+    if role not in ('DOCTOR', 'ADMIN'):
+        raise PermissionDenied('No tiene permiso para ver órdenes médicas.')
+    if consultation_id is not None:
+        try:
+            consultation = repo.consultation_by_id(consultation_id)
+        except Consultation.DoesNotExist:
+            raise NotFound('Consulta inexistente.')
+        if role == 'DOCTOR':
+            _ensure_treating_doctor(consultation, actor)
+        return repo.medical_orders(consultation.pk)
+    if role == 'ADMIN':
+        return repo.all_medical_orders()
+    return repo.doctor_medical_orders(actor.pk)

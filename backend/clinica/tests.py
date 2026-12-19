@@ -7,7 +7,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 from core.models import AuditEvent, Profile
 from . import integrations, repositories as repo, services
-from .models import Certificate, Consultation, ConsultationAmendment, Prescription, PrescriptionItem
+from .models import Certificate, Consultation, ConsultationAmendment, MedicalOrder, Prescription, PrescriptionItem
 
 
 class ConsultationModelTests(TestCase):
@@ -694,4 +694,258 @@ class PrescriptionApiTests(APITestCase):
                 services.create_prescription(self.doctor, consultation.pk, [self.item()])
         self.assertEqual(Prescription.objects.count(), 0)
         self.assertEqual(PrescriptionItem.objects.count(), 0)
+        self.assertEqual(AuditEvent.objects.count(), 0)
+
+
+class MedicalOrderApiTests(APITestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.doctor = user_model.objects.create_user(
+            username='doctor', password='Example-password-587!', first_name='Ana', last_name='Pérez'
+        )
+        Profile.objects.create(user=self.doctor, role='DOCTOR')
+        self.other_doctor = user_model.objects.create_user(username='other', password='Example-password-587!')
+        Profile.objects.create(user=self.other_doctor, role='DOCTOR')
+        self.admin = user_model.objects.create_user(username='admin', password='Example-password-587!')
+        Profile.objects.create(user=self.admin, role='ADMIN')
+        self.reception = user_model.objects.create_user(username='reception', password='Example-password-587!')
+        Profile.objects.create(user=self.reception, role='RECEPTION')
+        self.cashier = user_model.objects.create_user(username='cashier', password='Example-password-587!')
+        Profile.objects.create(user=self.cashier, role='CASHIER')
+        self.base = '/api/clinica/'
+
+    def make_consultation(self, appointment_id, patient_id, doctor, status=Consultation.Status.CLOSED):
+        data = {
+            'appointment_id': appointment_id,
+            'patient_id': patient_id,
+            'doctor_id': doctor.pk,
+            'reason': 'Dolor de cabeza',
+            'diagnosis': 'Cefalea tensional',
+        }
+        if status == Consultation.Status.CLOSED:
+            data.update(status=Consultation.Status.CLOSED, closed_at=timezone.now())
+        return repo.create_consultation(**data)
+
+    def payload(self, **overrides):
+        data = {
+            'order_type': 'LABORATORIO',
+            'description': 'Perfil lipídico',
+            'studies': 'Colesterol y triglicéridos',
+            'indications': 'Ayuno de 12 horas',
+        }
+        data.update(overrides)
+        return data
+
+    def create_order(self, consultation_pk, data=None):
+        return self.client.post(
+            f'{self.base}consultations/{consultation_pk}/medical-orders/',
+            self.payload() if data is None else data,
+            format='json',
+        )
+
+    def test_create_order_records_author_date_fields_and_audit(self):
+        consultation = self.make_consultation(1101, 55, self.doctor)
+        self.client.force_authenticate(self.doctor)
+        response = self.create_order(consultation.pk)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data['consultation_id'], consultation.pk)
+        self.assertEqual(response.data['doctor_id'], self.doctor.pk)
+        self.assertEqual(response.data['patient_id'], 55)
+        self.assertEqual(response.data['order_type'], 'LABORATORIO')
+        self.assertEqual(response.data['description'], 'Perfil lipídico')
+        self.assertEqual(response.data['studies'], 'Colesterol y triglicéridos')
+        self.assertEqual(response.data['indications'], 'Ayuno de 12 horas')
+        self.assertIsNotNone(response.data['created_at'])
+
+        order = MedicalOrder.objects.get(pk=response.data['id'])
+        self.assertEqual(order.consultation_id, consultation.pk)
+        self.assertEqual(order.order_type, 'LABORATORIO')
+
+        event = AuditEvent.objects.get()
+        self.assertEqual(event.actor, self.doctor)
+        self.assertEqual(event.action, 'MEDICAL_ORDER_CREATED')
+        self.assertEqual(event.entity, 'medical_order')
+        self.assertEqual(event.entity_id, str(order.pk))
+        self.assertEqual(
+            event.details,
+            {'consultation_id': consultation.pk, 'patient_id': 55, 'order_type': 'LABORATORIO'},
+        )
+
+        detail = self.client.get(f'{self.base}medical-orders/{order.pk}/')
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.data['id'], order.pk)
+
+    def test_validation_errors_are_per_field(self):
+        consultation = self.make_consultation(1102, 55, self.doctor)
+        self.client.force_authenticate(self.doctor)
+
+        response = self.create_order(consultation.pk, {})
+        self.assertEqual(response.status_code, 400)
+        for field in ('order_type', 'description', 'studies'):
+            self.assertIn(field, response.data)
+            self.assertIsInstance(response.data[field], list)
+
+        response = self.create_order(
+            consultation.pk,
+            {'order_type': '   ', 'description': '  ', 'studies': '', 'indications': 'algo'},
+        )
+        self.assertEqual(response.status_code, 400)
+        for field in ('order_type', 'description', 'studies'):
+            self.assertIn(field, response.data)
+            self.assertIsInstance(response.data[field], list)
+
+        self.assertEqual(MedicalOrder.objects.count(), 0)
+        self.assertEqual(AuditEvent.objects.count(), 0)
+
+        response = self.create_order(
+            consultation.pk,
+            {'order_type': 'IMAGEN', 'description': '', 'studies': 'Radiografía de tórax'},
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data['studies'], 'Radiografía de tórax')
+        self.assertEqual(response.data['indications'], '')
+
+        response = self.create_order(
+            consultation.pk,
+            {'order_type': 'IMAGEN', 'description': 'Descripción clínica', 'studies': ''},
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data['description'], 'Descripción clínica')
+
+    def test_rejected_from_draft_foreign_missing_consultation_and_permissions(self):
+        draft = self.make_consultation(1103, 55, self.doctor, status=Consultation.Status.DRAFT)
+        foreign = self.make_consultation(1104, 56, self.other_doctor)
+        own = self.make_consultation(1105, 55, self.doctor)
+        self.client.force_authenticate(self.doctor)
+
+        response = self.create_order(draft.pk)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.create_order(foreign.pk).status_code, 403)
+        self.assertEqual(self.create_order(99999).status_code, 404)
+        self.assertEqual(MedicalOrder.objects.count(), 0)
+        self.assertEqual(AuditEvent.objects.count(), 0)
+
+        response = self.create_order(own.pk)
+        self.assertEqual(response.status_code, 201)
+        order_id = response.data['id']
+
+        self.client.force_authenticate(self.other_doctor)
+        self.assertEqual(self.client.get(f'{self.base}medical-orders/{order_id}/').status_code, 403)
+        self.assertEqual(self.client.get(f'{self.base}medical-orders/{order_id}/print/').status_code, 403)
+        self.assertEqual(
+            self.client.get(f'{self.base}medical-orders/', {'consultation_id': own.pk}).status_code, 403
+        )
+        self.assertEqual(self.create_order(own.pk).status_code, 403)
+
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get(f'{self.base}medical-orders/{order_id}/').status_code, 200)
+        self.assertEqual(self.client.get(f'{self.base}medical-orders/').status_code, 200)
+        self.assertEqual(self.client.get(f'{self.base}medical-orders/{order_id}/print/').status_code, 200)
+        self.assertEqual(self.create_order(own.pk).status_code, 403)
+
+        for user in (self.reception, self.cashier):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.create_order(own.pk).status_code, 403)
+            self.assertEqual(self.client.get(f'{self.base}medical-orders/').status_code, 403)
+            self.assertEqual(self.client.get(f'{self.base}medical-orders/{order_id}/').status_code, 403)
+            self.assertEqual(self.client.get(f'{self.base}medical-orders/{order_id}/print/').status_code, 403)
+
+        anonymous = APIClient()
+        self.assertEqual(anonymous.post(
+            f'{self.base}consultations/{own.pk}/medical-orders/', self.payload(), format='json'
+        ).status_code, 401)
+        self.assertEqual(anonymous.get(f'{self.base}medical-orders/').status_code, 401)
+        self.assertEqual(anonymous.get(f'{self.base}medical-orders/{order_id}/').status_code, 401)
+        self.assertEqual(anonymous.get(f'{self.base}medical-orders/{order_id}/print/').status_code, 401)
+        self.assertEqual(MedicalOrder.objects.count(), 1)
+        self.assertEqual(AuditEvent.objects.count(), 1)
+
+    def test_listing_is_isolated_by_doctor_and_supports_consultation_filter(self):
+        own_consultation = self.make_consultation(1106, 10, self.doctor)
+        own_other_patient = self.make_consultation(1107, 11, self.doctor)
+        other_consultation = self.make_consultation(1108, 20, self.other_doctor)
+
+        self.client.force_authenticate(self.doctor)
+        own_id = self.create_order(own_consultation.pk).data['id']
+        second_own_id = self.create_order(own_other_patient.pk).data['id']
+        self.client.force_authenticate(self.other_doctor)
+        other_id = self.create_order(other_consultation.pk).data['id']
+
+        self.client.force_authenticate(self.doctor)
+        response = self.client.get(f'{self.base}medical-orders/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['id'] for item in response.data], [own_id, second_own_id])
+        self.assertEqual([item['patient_id'] for item in response.data], [10, 11])
+
+        response = self.client.get(f'{self.base}medical-orders/', {'consultation_id': own_other_patient.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['id'] for item in response.data], [second_own_id])
+
+        self.assertEqual(
+            self.client.get(f'{self.base}medical-orders/', {'consultation_id': other_consultation.pk}).status_code, 403
+        )
+        self.assertEqual(
+            self.client.get(f'{self.base}medical-orders/', {'consultation_id': 99999}).status_code, 404
+        )
+        response = self.client.get(f'{self.base}medical-orders/', {'consultation_id': 'abc'})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('consultation_id', response.data)
+
+        self.client.force_authenticate(self.other_doctor)
+        response = self.client.get(f'{self.base}medical-orders/')
+        self.assertEqual([item['id'] for item in response.data], [other_id])
+
+        self.client.force_authenticate(self.admin)
+        response = self.client.get(f'{self.base}medical-orders/')
+        self.assertEqual([item['id'] for item in response.data], [own_id, second_own_id, other_id])
+        response = self.client.get(f'{self.base}medical-orders/', {'consultation_id': other_consultation.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['id'] for item in response.data], [other_id])
+
+    def test_printable_html_contains_expected_data_and_respects_permissions(self):
+        consultation = self.make_consultation(1109, 55, self.doctor)
+        self.client.force_authenticate(self.doctor)
+        order_id = self.create_order(consultation.pk).data['id']
+        order = MedicalOrder.objects.get(pk=order_id)
+
+        response = self.client.get(f'{self.base}medical-orders/{order_id}/print/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response['Content-Type'].startswith('text/html'))
+        html = response.content.decode('utf-8')
+        self.assertIn('55', html)
+        self.assertIn('Ana Pérez', html)
+        self.assertIn(timezone.localtime(order.created_at).strftime('%Y-%m-%d'), html)
+        self.assertIn('LABORATORIO', html)
+        self.assertIn('Perfil lipídico', html)
+        self.assertIn('Colesterol y triglicéridos', html)
+        self.assertIn('Ayuno de 12 horas', html)
+
+        self.assertEqual(self.client.get(f'{self.base}medical-orders/99999/print/').status_code, 404)
+
+        self.client.force_authenticate(self.other_doctor)
+        self.assertEqual(self.client.get(f'{self.base}medical-orders/{order_id}/print/').status_code, 403)
+
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get(f'{self.base}medical-orders/{order_id}/print/').status_code, 200)
+
+        for user in (self.reception, self.cashier):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.client.get(f'{self.base}medical-orders/{order_id}/print/').status_code, 403)
+
+        anonymous = APIClient()
+        self.assertEqual(anonymous.get(f'{self.base}medical-orders/{order_id}/print/').status_code, 401)
+
+    def test_rollback_when_order_audit_fails(self):
+        consultation = self.make_consultation(1110, 55, self.doctor)
+        with patch('core.repositories.audit', side_effect=RuntimeError('synthetic audit failure')):
+            with self.assertRaises(RuntimeError):
+                services.create_medical_order(
+                    self.doctor,
+                    consultation.pk,
+                    order_type='LABORATORIO',
+                    description='Perfil lipídico',
+                    studies='Colesterol',
+                    indications='Ayuno',
+                )
+        self.assertEqual(MedicalOrder.objects.count(), 0)
         self.assertEqual(AuditEvent.objects.count(), 0)

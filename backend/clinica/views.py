@@ -1,3 +1,6 @@
+from django.contrib.auth import get_user_model
+from django.http import HttpResponse
+from django.template.loader import render_to_string
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
@@ -118,3 +121,59 @@ class PrescriptionDetail(APIView):
     def get(self, request, pk):
         prescription = services.get_prescription(request.user, pk)
         return Response(s.PrescriptionOutput(prescription).data)
+
+
+class MedicalOrderCreate(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(request=s.MedicalOrderCreateInput, responses={201: s.MedicalOrderOutput})
+    def post(self, request, pk):
+        data = s.MedicalOrderCreateInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        order = services.create_medical_order(request.user, pk, **data.validated_data)
+        return Response(s.MedicalOrderOutput(order).data, status=status.HTTP_201_CREATED)
+
+
+class MedicalOrderList(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(name='consultation_id', type=OpenApiTypes.INT, required=False),
+        ],
+        responses=s.MedicalOrderOutput(many=True),
+    )
+    def get(self, request):
+        consultation_id = request.query_params.get('consultation_id')
+        if consultation_id is not None:
+            try:
+                consultation_id = int(consultation_id)
+            except (TypeError, ValueError):
+                raise ValidationError({'consultation_id': ['Debe ser un entero.']})
+            if consultation_id < 1:
+                raise ValidationError({'consultation_id': ['Debe ser un entero mayor o igual a 1.']})
+        orders = services.list_medical_orders(request.user, consultation_id)
+        return Response(s.MedicalOrderOutput(orders, many=True).data)
+
+
+class MedicalOrderDetail(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(responses=s.MedicalOrderOutput)
+    def get(self, request, pk):
+        order = services.get_medical_order(request.user, pk)
+        return Response(s.MedicalOrderOutput(order).data)
+
+
+class MedicalOrderPrint(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(responses={(200, 'text/html'): OpenApiTypes.STR})
+    def get(self, request, pk):
+        order = services.get_medical_order(request.user, pk)
+        doctor = get_user_model().objects.filter(pk=order.consultation.doctor_id).first()
+        html = render_to_string(
+            'clinica/medical_order_print.html',
+            {'order': order, 'consultation': order.consultation, 'doctor': doctor},
+        )
+        return HttpResponse(html, content_type='text/html; charset=utf-8')

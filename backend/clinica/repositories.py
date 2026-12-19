@@ -67,7 +67,31 @@ def create_prescription_item(**data):
 
 
 def medical_orders(consultation_id):
-    return MedicalOrder.objects.filter(consultation_id=consultation_id).order_by('created_at', 'id')
+    return (
+        MedicalOrder.objects.filter(consultation_id=consultation_id)
+        .select_related('consultation')
+        .order_by('created_at', 'id')
+    )
+
+
+def medical_order_by_id(pk):
+    return MedicalOrder.objects.select_related('consultation').get(pk=pk)
+
+
+def doctor_medical_orders(doctor_id):
+    return (
+        MedicalOrder.objects.filter(consultation__doctor_id=doctor_id)
+        .select_related('consultation')
+        .order_by('created_at', 'id')
+    )
+
+
+def all_medical_orders():
+    return MedicalOrder.objects.select_related('consultation').order_by('created_at', 'id')
+
+
+def create_medical_order(**data):
+    return MedicalOrder.objects.create(**data)
 
 
 def certificates(consultation_id):
