@@ -9,6 +9,10 @@ def consultation_by_id(pk):
     return consultations().get(pk=pk)
 
 
+def lock_consultation(pk):
+    return consultations().select_for_update().get(pk=pk)
+
+
 def consultation_by_appointment(appointment_id):
     return consultations().get(appointment_id=appointment_id)
 

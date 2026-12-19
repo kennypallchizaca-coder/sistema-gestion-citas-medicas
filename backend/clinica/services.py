@@ -1,1 +1,125 @@
-"""Reglas de negocio de clinica (se implementan a partir de CLIN-02)."""
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
+from core import repositories as core_repo
+from . import integrations, repositories as repo
+from .models import Consultation
+
+
+class Conflict(APIException):
+    status_code = 409
+    default_detail = 'Conflicto con el estado actual del recurso.'
+    default_code = 'conflict'
+
+
+def _role(actor):
+    return getattr(getattr(actor, 'profile', None), 'role', None)
+
+
+def _require_doctor(actor):
+    if not (actor and actor.is_authenticated and actor.is_active and _role(actor) == 'DOCTOR'):
+        raise PermissionDenied('Solo un médico puede operar sobre consultas.')
+
+
+def _locked(pk):
+    try:
+        return repo.lock_consultation(pk)
+    except Consultation.DoesNotExist:
+        raise NotFound('Consulta inexistente.')
+
+
+def _ensure_treating_doctor(consultation, actor):
+    if consultation.doctor_id != actor.pk:
+        raise PermissionDenied('Solo el médico tratante puede operar sobre esta consulta.')
+
+
+@transaction.atomic
+def create_consultation(actor, appointment_id, reason='', diagnosis='', notes=''):
+    _require_doctor(actor)
+    try:
+        appointment = integrations.get_appointment(appointment_id)
+    except ObjectDoesNotExist:
+        raise ValidationError({'appointment_id': ['La cita no existe.']})
+    except integrations.IntegrationError as exc:
+        raise ValidationError({'appointment_id': [str(exc)]})
+    if appointment.doctor_id != actor.pk:
+        raise PermissionDenied('Solo el médico tratante de la cita puede crear la consulta.')
+    try:
+        repo.consultation_by_appointment(appointment_id)
+    except Consultation.DoesNotExist:
+        pass
+    else:
+        raise ValidationError({'appointment_id': ['Ya existe una consulta para esta cita.']})
+    try:
+        with transaction.atomic():
+            return repo.create_consultation(
+                appointment_id=appointment_id,
+                patient_id=appointment.patient_id,
+                doctor_id=actor.pk,
+                reason=reason,
+                diagnosis=diagnosis,
+                notes=notes,
+            )
+    except IntegrityError:
+        raise ValidationError({'appointment_id': ['Ya existe una consulta para esta cita.']})
+
+
+def get_consultation(actor, pk):
+    role = _role(actor)
+    if role not in ('DOCTOR', 'ADMIN'):
+        raise PermissionDenied('No tiene permiso para ver consultas.')
+    try:
+        consultation = repo.consultation_by_id(pk)
+    except Consultation.DoesNotExist:
+        raise NotFound('Consulta inexistente.')
+    if role == 'DOCTOR':
+        _ensure_treating_doctor(consultation, actor)
+    return consultation
+
+
+@transaction.atomic
+def update_consultation(actor, pk, data):
+    _require_doctor(actor)
+    consultation = _locked(pk)
+    _ensure_treating_doctor(consultation, actor)
+    if consultation.status == Consultation.Status.CLOSED:
+        raise Conflict('La consulta está cerrada y no puede editarse.')
+    fields = {key: value for key, value in data.items() if key in ('reason', 'diagnosis', 'notes')}
+    for key, value in fields.items():
+        setattr(consultation, key, value)
+    if fields:
+        consultation.save()
+    return consultation
+
+
+@transaction.atomic
+def close_consultation(actor, pk, reason, diagnosis):
+    _require_doctor(actor)
+    reason = (reason or '').strip()
+    diagnosis = (diagnosis or '').strip()
+    errors = {}
+    if not reason:
+        errors['reason'] = ['Este campo no puede estar vacío.']
+    if not diagnosis:
+        errors['diagnosis'] = ['Este campo no puede estar vacío.']
+    if errors:
+        raise ValidationError(errors)
+    consultation = _locked(pk)
+    _ensure_treating_doctor(consultation, actor)
+    if consultation.status == Consultation.Status.CLOSED:
+        raise Conflict('La consulta ya está cerrada.')
+    consultation.reason = reason
+    consultation.diagnosis = diagnosis
+    consultation.status = Consultation.Status.CLOSED
+    consultation.closed_at = timezone.now()
+    consultation.save()
+    core_repo.audit(
+        actor,
+        'CONSULTATION_CLOSED',
+        'consultation',
+        consultation.pk,
+        {'appointment_id': consultation.appointment_id, 'status': consultation.status},
+    )
+    integrations.mark_appointment_attended(consultation.appointment_id)
+    return consultation
