@@ -587,10 +587,14 @@ class CedulaExteriorTemporalTests(TestCase):
 class CedulaExteriorValidadorTests(SimpleTestCase):
     def test_reutiliza_validador_compartido_si_ya_acepta_el_prefijo(self):
         from unittest.mock import patch
-        from registros.validadores import cedula_valida
-        with patch('agenda.validadores.cedula_valida', return_value=True) as validar:
-            self.assertTrue(cedula_valida('3000000004'))
+        from .services import consultar_por_cedula
+        with (
+            patch('registros.validadores.cedula_valida', return_value=True) as validar,
+            patch('agenda.repositories.citas_por_cedula', return_value=[]) as consultar,
+        ):
+            self.assertEqual(consultar_por_cedula('3000000004'), [])
             validar.assert_called_once_with('3000000004')
+            consultar.assert_called_once_with('3000000004')
 
     def test_valores_invalidos_no_producen_error(self):
         from registros.validadores import cedula_valida
