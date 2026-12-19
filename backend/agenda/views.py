@@ -1,0 +1,46 @@
+from drf_spectacular.utils import extend_schema
+from rest_framework import generics, status
+from rest_framework.permissions import BasePermission
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from . import serializers, services
+
+
+class AccesoDisponibilidad(BasePermission):
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated or not user.is_active:
+            return False
+        role = 'ADMIN' if user.is_superuser else getattr(getattr(user, 'profile', None), 'role', None)
+        return role in ('ADMIN', 'RECEPTION')
+
+
+class Disponibilidades(generics.ListAPIView):
+    permission_classes = [AccesoDisponibilidad]
+    serializer_class = serializers.DisponibilidadOutput
+
+    def get_queryset(self):
+        return services.listar_disponibilidades()
+
+    @extend_schema(request=serializers.DisponibilidadInput, responses={201: serializers.DisponibilidadOutput})
+    def post(self, request):
+        entrada = serializers.DisponibilidadInput(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        obj = services.crear_disponibilidad(request.user, entrada.validated_data)
+        return Response(serializers.DisponibilidadOutput(obj).data, status=status.HTTP_201_CREATED)
+
+
+class DisponibilidadDetalle(APIView):
+    permission_classes = [AccesoDisponibilidad]
+
+    @extend_schema(request=serializers.DisponibilidadUpdate, responses=serializers.DisponibilidadOutput)
+    def patch(self, request, pk):
+        entrada = serializers.DisponibilidadUpdate(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        obj = services.actualizar_disponibilidad(request.user, pk, entrada.validated_data)
+        return Response(serializers.DisponibilidadOutput(obj).data)
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request, pk):
+        services.eliminar_disponibilidad(request.user, pk)
+        return Response(status=status.HTTP_204_NO_CONTENT)
