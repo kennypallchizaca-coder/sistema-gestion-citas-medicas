@@ -47,3 +47,63 @@ Análisis crítico: Se respetó la separación por capas. Las entradas se valida
 ## Alcance documental
 
 Este informe usa un formato propio porque la plantilla oficial no estaba en el repositorio. Tampoco estaban la SRS T02.01 y la SDD T02.02. No se afirma cumplimiento completo de esos documentos, integración de agenda y clínica, revisión humana cruzada, pruebas de carga, acceso docente ni envío a AVAC.
+
+## Evidencia de las pruebas
+
+Capturas tomadas por el estudiante en su equipo al probar el módulo. Se ocultaron la cédula y la fecha de nacimiento.
+
+![Validación de la cuenta de ingreso incorporada en services.py (código propuesto por la IA).](../../docs/evidencias_caja/01_validacion_cuenta_ingreso.png)
+
+Validación de la cuenta de ingreso incorporada en services.py (código propuesto por la IA).
+
+![Prueba de esa validación incorporada en tests.py (código propuesto por la IA).](../../docs/evidencias_caja/02_prueba_cuenta_ingreso.png)
+
+Prueba de esa validación incorporada en tests.py (código propuesto por la IA).
+
+![Registro del paciente de la prueba: 201.](../../docs/evidencias_caja/03_paciente_201.png)
+
+Registro del paciente de la prueba: 201.
+
+![Registro del receptor: 201.](../../docs/evidencias_caja/04_receptor_201.png)
+
+Registro del receptor: 201.
+
+![Comprobante en borrador, total 20 + 15 = 35: 201.](../../docs/evidencias_caja/05_comprobante_borrador_201.png)
+
+Comprobante en borrador, total 20 + 15 = 35: 201.
+
+![Reenvío con la misma clave de idempotencia: 200 y el mismo comprobante.](../../docs/evidencias_caja/06_reenvio_200.png)
+
+Reenvío con la misma clave de idempotencia: 200 y el mismo comprobante.
+
+![Confirmación del comprobante.](../../docs/evidencias_caja/07_confirmado_200.png)
+
+Confirmación del comprobante.
+
+![Libro diario con debe y haber de 35.00.](../../docs/evidencias_caja/08_libro_diario_35.png)
+
+Libro diario con debe y haber de 35.00.
+
+![Reverso: el comprobante queda anulado.](../../docs/evidencias_caja/09_reverso_anulado.png)
+
+Reverso: el comprobante queda anulado.
+
+![Libro diario con el asiento original y el inverso: 70.00.](../../docs/evidencias_caja/10_libro_diario_70.png)
+
+Libro diario con el asiento original y el inverso: 70.00.
+
+![Segundo reverso rechazado: 409.](../../docs/evidencias_caja/11_segundo_reverso_409.png)
+
+Segundo reverso rechazado: 409.
+
+![Fallo detectado al descargar el PDF, antes de la corrección: 406.](../../docs/evidencias_caja/12_pdf_error_406.png)
+
+Fallo detectado al descargar el PDF, antes de la corrección: 406.
+
+![Resumen: ingresos 60.50, reversos 35.00 y neto 25.50.](../../docs/evidencias_caja/13_resumen_neto.png)
+
+Resumen: ingresos 60.50, reversos 35.00 y neto 25.50.
+
+![PDF de comprobantes descargado después de la corrección.](../../docs/evidencias_caja/14_pdf_comprobantes.png)
+
+PDF de comprobantes descargado después de la corrección.

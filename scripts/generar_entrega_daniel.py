@@ -1,6 +1,7 @@
 from pathlib import Path
 from xml.sax.saxutils import escape
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, Image, KeepTogether
+from reportlab.lib.utils import ImageReader
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib import colors
 
@@ -64,7 +65,26 @@ Análisis crítico: {analisis}
 
 Este informe usa un formato propio porque la plantilla oficial no estaba en el repositorio. Tampoco estaban la SRS T02.01 y la SDD T02.02. No se afirma cumplimiento completo de esos documentos, integración de agenda y clínica, revisión humana cruzada, pruebas de carga, acceso docente ni envío a AVAC.
 '''
-(root/'backend/docs/ENTREGA_DANIEL.md').write_text(content,encoding='utf-8',newline='\n')
+evidencias=[
+    ('01_validacion_cuenta_ingreso','Validación de la cuenta de ingreso incorporada en services.py (código propuesto por la IA).'),
+    ('02_prueba_cuenta_ingreso','Prueba de esa validación incorporada en tests.py (código propuesto por la IA).'),
+    ('03_paciente_201','Registro del paciente de la prueba: 201.'),
+    ('04_receptor_201','Registro del receptor: 201.'),
+    ('05_comprobante_borrador_201','Comprobante en borrador, total 20 + 15 = 35: 201.'),
+    ('06_reenvio_200','Reenvío con la misma clave de idempotencia: 200 y el mismo comprobante.'),
+    ('07_confirmado_200','Confirmación del comprobante.'),
+    ('08_libro_diario_35','Libro diario con debe y haber de 35.00.'),
+    ('09_reverso_anulado','Reverso: el comprobante queda anulado.'),
+    ('10_libro_diario_70','Libro diario con el asiento original y el inverso: 70.00.'),
+    ('11_segundo_reverso_409','Segundo reverso rechazado: 409.'),
+    ('12_pdf_error_406','Fallo detectado al descargar el PDF, antes de la corrección: 406.'),
+    ('13_resumen_neto','Resumen: ingresos 60.50, reversos 35.00 y neto 25.50.'),
+    ('14_pdf_comprobantes','PDF de comprobantes descargado después de la corrección.'),
+]
+nota='Capturas tomadas por el estudiante en su equipo al probar el módulo. Se ocultaron la cédula y la fecha de nacimiento.'
+carpeta=root/'docs/evidencias_caja'
+enlaces='\n\n'.join(f'![{pie}](../../docs/evidencias_caja/{nombre}.png)\n\n{pie}' for nombre,pie in evidencias)
+(root/'backend/docs/ENTREGA_DANIEL.md').write_text(f'{content}\n## Evidencia de las pruebas\n\n{nota}\n\n{enlaces}\n',encoding='utf-8',newline='\n')
 
 styles=getSampleStyleSheet(); styles['BodyText'].fontSize=10; styles['BodyText'].leading=15
 styles['Title'].textColor=colors.HexColor('#15354b')
@@ -78,6 +98,12 @@ for block in content.strip().split('\n\n'):
             story.append(Paragraph(escape(item[2:]),styles['BodyText'],bulletText='-')); story.append(Spacer(1,5))
     else:
         story.append(Paragraph(escape(block).replace(repo,f'<link href="{repo}" color="blue">{repo}</link>'),styles['BodyText'])); story.append(Spacer(1,9))
+
+story+=[PageBreak(),Paragraph('Evidencia de las pruebas',styles['Heading2']),Paragraph(nota,styles['BodyText']),Spacer(1,9)]
+for numero,(nombre,pie) in enumerate(evidencias,1):
+    ruta=str(carpeta/f'{nombre}.png'); ancho,alto=ImageReader(ruta).getSize()
+    escala=min(507/ancho,300/alto,1)
+    story.append(KeepTogether([Paragraph(f'{numero}. {escape(pie)}',styles['BodyText']),Spacer(1,4),Image(ruta,ancho*escala,alto*escala),Spacer(1,14)]))
 
 def footer(canvas,doc):
     canvas.setFont('Helvetica',8); canvas.setFillColor(colors.HexColor('#526575'))
