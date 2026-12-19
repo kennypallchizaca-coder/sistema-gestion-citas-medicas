@@ -4,7 +4,7 @@ Backend para la gestión de un consultorio ambulatorio de una sola sede, desarro
 
 ## Estado del proyecto
 
-La infraestructura y el módulo de seguridad de Alex Guaman están implementados. Incluyen autenticación, usuarios, perfiles, parámetros y auditoría. Se verificaron 14 pruebas automatizadas con PostgreSQL y el flujo de GitHub Actions. Los módulos de registros, agenda, clínica y caja están preparados para que cada responsable incorpore su implementación.
+La infraestructura y el módulo de seguridad de Alex Guaman están implementados. Incluyen autenticación, usuarios, perfiles, parámetros y auditoría. Se verificaron 14 pruebas automatizadas con PostgreSQL y el flujo de GitHub Actions. El módulo de registros de Miguel Vanegas (pacientes, receptores, colaboradores y médicos; RF04–RF06) está implementado y en revisión en el [PR #15](https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas/pull/15), con 33 pruebas propias y 47 en total con PostgreSQL ([evidencia](backend/registros/README.md#evidencia)). En la rama `feature/registros`, los módulos de agenda, clínica y caja solo tienen su README, a la espera de la implementación de cada responsable.
 
 ## Empezar
 
