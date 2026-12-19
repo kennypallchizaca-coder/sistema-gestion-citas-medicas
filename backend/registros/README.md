@@ -10,7 +10,7 @@ Pacientes, receptores (facturación a terceros), colaboradores y médicos. Sigue
 
 | Requisito | Qué se implementa | Dónde | Pruebas |
 |---|---|---|---|
-| RF04 Registro del paciente | Documento único por tipo, cédula válida, fecha de nacimiento no futura, corrección auditada | `models.Paciente`, `services.guardar_paciente`, `validadores.cedula_valida` | `PacienteTests` |
+| RF04 Registro del paciente | Documento único por tipo, cédula válida (provincia 01–24 o 30, ecuatorianos inscritos en el exterior), fecha de nacimiento no futura, corrección auditada | `models.Paciente`, `services.guardar_paciente`, `validadores.cedula_valida` | `PacienteTests` |
 | RF05 Facturación a terceros | Receptor ligado a un paciente sin modificar su identidad clínica | `models.Receptor`, `services.guardar_receptor` | `ReceptorTests` |
 | RF06 Médicos y colaboradores | Alta, corrección y desactivación sin borrado físico; médico inactivo no recibe citas y sigue consultable | `models.Colaborador`, `models.Medico`, `services.medico_activo` | `ColaboradorMedicoTests` |
 | RNF01 Control de acceso | Sesión y perfil verificados en servidor: 401 sin token, 403 sin permiso | `views.AccesoPacientes`, `views.AccesoColaboradores` | `PermisoTests` |
@@ -94,7 +94,7 @@ from registros.validadores import cedula_valida
 ## Decisiones de diseño
 
 - **`tipo_documento` sin RUC**: solo `CEDULA` y `PASAPORTE`. El RUC es de facturación y va en `Receptor.identificacion`; así una persona no queda registrada dos veces (cédula y cédula+001).
-- **Cédula con módulo 10**: 10 dígitos, provincia 01–24, tercer dígito menor que 6 y dígito verificador. En un PATCH, `tipo_documento` y `numero_documento` se envían juntos. Pasaporte: solo no vacío y máximo 20 caracteres.
+- **Cédula con módulo 10**: 10 dígitos, provincia 01–24 o 30 (ecuatorianos inscritos en el exterior, Resolución 140 de 2012 del Registro Civil), tercer dígito menor que 6 y dígito verificador. En un PATCH, `tipo_documento` y `numero_documento` se envían juntos. Pasaporte: solo no vacío y máximo 20 caracteres.
 - **`usuario_id` solo ADMIN**: opcional; `null` desvincula. Id inexistente → 400; usuario ya vinculado → 400 con la clave `usuario_id`.
 - **Desactivar por `POST .../desactivar/`**: no hay borrado físico (RF06). Se audita como `COLABORADOR_DESACTIVADO` o `MEDICO_DESACTIVADO` para poder filtrarlo en la bitácora (RF24).
 - **Médicos solo por sus rutas**: `/api/colaboradores/{id}/` rechaza editar o desactivar un médico (400), para que siempre se audite como `MEDICO_*` y pase por sus validaciones.
@@ -116,7 +116,7 @@ Desde `backend/`:
 ```
 
 Resultado: **29 pruebas de registros** (9 de RF04, 6 de RF05, 7 de RF06, 6 de permisos y 1 de integridad) y **43 en total** con las 14 de `core`, todas correctas.
-Solo datos ficticios: `0102030400` es una cédula válida (conserva el cero inicial) y `0102030405` es un ejemplo inválido por dígito verificador.
+Solo datos ficticios: `0102030400` es una cédula válida (conserva el cero inicial) y `0102030405` es un ejemplo inválido por dígito verificador. `3000000004` es una cédula válida con prefijo 30 (exterior); `2500000001` y `2900000007` se rechazan solo por provincia inexistente.
 
 ## Pendientes para el grupo
 
