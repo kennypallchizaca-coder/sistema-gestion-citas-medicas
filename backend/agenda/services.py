@@ -24,6 +24,17 @@ def _validar(inicio, fin, tipo, medico):
         raise ValidationError({'detail': 'El bloqueo afecta citas pendientes que deben resolverse primero.'})
 
 
+def _validar_cobertura_citas(obj, inicio=None, fin=None, tipo=None):
+    if obj.tipo != Disponibilidad.Tipo.ATENCION:
+        return
+    citas = repo.citas_cubiertas_sin_otra_disponibilidad(
+        obj.medico_id, obj.pk, obj.inicio, obj.fin
+    )
+    for inicio_cita, fin_cita in citas:
+        if (tipo != Disponibilidad.Tipo.ATENCION or inicio > inicio_cita or fin < fin_cita):
+            raise ValidationError({'detail': 'La operación dejaría citas pendientes sin cobertura de atención.'})
+
+
 def _datos(obj):
     return {'medico': obj.medico_id, 'inicio': obj.inicio.isoformat(), 'fin': obj.fin.isoformat(), 'tipo': obj.tipo}
 
@@ -55,6 +66,7 @@ def actualizar_disponibilidad(actor, pk, data):
     fin = data.get('fin', obj.fin)
     tipo = data.get('tipo', obj.tipo)
     _validar(inicio, fin, tipo, obj.medico)
+    _validar_cobertura_citas(obj, inicio, fin, tipo)
     obj.inicio, obj.fin, obj.tipo = inicio, fin, tipo
     if _datos(obj) != anterior:
         obj.save(update_fields=['inicio', 'fin', 'tipo'])
@@ -65,6 +77,7 @@ def actualizar_disponibilidad(actor, pk, data):
 @transaction.atomic
 def eliminar_disponibilidad(actor, pk):
     obj = _obtener(pk)
+    _validar_cobertura_citas(obj)
     anterior = _datos(obj)
     obj.delete()
     core_repo.audit(actor, 'DISPONIBILIDAD_ELIMINADA', 'disponibilidad', pk, {'anterior': anterior})

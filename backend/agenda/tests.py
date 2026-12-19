@@ -428,3 +428,131 @@ class ConsultaCedulaAPITests(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(set(respuesta.data[0]), {'id', 'inicio', 'fin', 'medico', 'estado'})
         self.assertNotIn('Información privada', str(respuesta.data))
+
+
+class CoberturaDisponibilidadAPITests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user(username='cobertura')
+        Profile.objects.create(user=self.usuario, role=Profile.Role.RECEPTION)
+        token = Token.objects.create(user=self.usuario)
+        self.client = APIClient()
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + token.key)
+        self.medico = Medico.objects.create(documento='cob1', nombres='Médico', rol='Medico', especialidad='General', identificador_profesional='cob1')
+        self.paciente = Paciente.objects.create(tipo_documento='CEDULA', numero_documento='cob1', nombres='Paciente', fecha_nacimiento=date(2000, 1, 1), contacto='')
+        self.inicio = timezone.now().replace(microsecond=0) + timedelta(days=1)
+        self.disponibilidad = Disponibilidad.objects.create(medico=self.medico, inicio=self.inicio, fin=self.inicio + timedelta(hours=2), tipo='ATENCION')
+        self.cita = Cita.objects.create(medico=self.medico, paciente=self.paciente, inicio=self.inicio + timedelta(minutes=30), fin=self.inicio + timedelta(minutes=60), duracion_minutos=30, motivo='Control')
+        self.url = f'/api/agenda/disponibilidades/{self.disponibilidad.pk}/'
+
+    def verificar_rechazo(self, respuesta):
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn('citas pendientes', str(respuesta.data))
+        self.disponibilidad.refresh_from_db()
+        self.cita.refresh_from_db()
+        self.assertEqual((self.disponibilidad.inicio, self.disponibilidad.fin, self.disponibilidad.tipo),
+                         (self.inicio, self.inicio + timedelta(hours=2), 'ATENCION'))
+        self.assertEqual((self.cita.inicio, self.cita.fin, self.cita.estado),
+                         (self.inicio + timedelta(minutes=30), self.inicio + timedelta(minutes=60), 'PENDIENTE'))
+        self.assertFalse(AuditEvent.objects.filter(entity='disponibilidad', entity_id=str(self.disponibilidad.pk)).exists())
+
+    def test_no_elimina_unica_cobertura(self):
+        self.verificar_rechazo(self.client.delete(self.url))
+
+    def test_no_reduce_cobertura_de_cita(self):
+        self.verificar_rechazo(self.client.patch(self.url, {'fin': (self.inicio + timedelta(minutes=45)).isoformat()}, format='json'))
+
+    def test_no_desplaza_cobertura_de_cita(self):
+        self.verificar_rechazo(self.client.patch(self.url, {'inicio': (self.inicio + timedelta(minutes=45)).isoformat()}, format='json'))
+
+    def test_no_convierte_cobertura_en_bloqueo(self):
+        self.verificar_rechazo(self.client.patch(self.url, {'tipo': 'BLOQUEO', 'inicio': (self.inicio + timedelta(minutes=90)).isoformat()}, format='json'))
+
+    def test_permite_eliminar_si_hay_otra_cobertura_completa(self):
+        Disponibilidad.objects.create(medico=self.medico, inicio=self.cita.inicio, fin=self.cita.fin, tipo='ATENCION')
+        self.assertEqual(self.client.delete(self.url).status_code, 204)
+        self.assertTrue(Cita.objects.filter(pk=self.cita.pk, estado='PENDIENTE').exists())
+        self.assertTrue(AuditEvent.objects.filter(action='DISPONIBILIDAD_ELIMINADA', entity_id=str(self.disponibilidad.pk)).exists())
+
+    def test_permite_reducir_o_cambiar_tipo_si_otra_cobertura_es_completa(self):
+        Disponibilidad.objects.create(medico=self.medico, inicio=self.cita.inicio, fin=self.cita.fin, tipo='ATENCION')
+        respuesta = self.client.patch(self.url, {'tipo': 'BLOQUEO', 'inicio': (self.inicio + timedelta(minutes=90)).isoformat()}, format='json')
+        self.assertEqual(respuesta.status_code, 200)
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.estado, 'PENDIENTE')
+        self.assertTrue(AuditEvent.objects.filter(action='DISPONIBILIDAD_ACTUALIZADA', entity_id=str(self.disponibilidad.pk)).exists())
+
+    def test_intervalos_parciales_no_forman_cobertura(self):
+        medio = self.cita.inicio + timedelta(minutes=15)
+        Disponibilidad.objects.create(medico=self.medico, inicio=self.cita.inicio, fin=medio, tipo='ATENCION')
+        Disponibilidad.objects.create(medico=self.medico, inicio=medio, fin=self.cita.fin, tipo='ATENCION')
+        self.verificar_rechazo(self.client.delete(self.url))
+
+    def test_cita_cancelada_no_impide_eliminacion(self):
+        self.cita.estado = 'CANCELADA'
+        self.cita.save(update_fields=['estado'])
+        self.assertEqual(self.client.delete(self.url).status_code, 204)
+
+    def test_conversion_a_bloqueo_que_cruza_cita_se_rechaza_aunque_haya_cobertura(self):
+        Disponibilidad.objects.create(medico=self.medico, inicio=self.cita.inicio, fin=self.cita.fin, tipo='ATENCION')
+        self.verificar_rechazo(self.client.patch(self.url, {'tipo': 'BLOQUEO'}, format='json'))
+
+    def test_permite_modificacion_si_cita_sigue_cubierta(self):
+        respuesta = self.client.patch(self.url, {'fin': self.cita.fin.isoformat()}, format='json')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(AuditEvent.objects.filter(action='DISPONIBILIDAD_ACTUALIZADA', entity_id=str(self.disponibilidad.pk)).exists())
+
+    def test_permite_reduccion_con_otra_cobertura_completa(self):
+        Disponibilidad.objects.create(medico=self.medico, inicio=self.cita.inicio, fin=self.cita.fin, tipo='ATENCION')
+        respuesta = self.client.patch(self.url, {'fin': (self.inicio + timedelta(minutes=45)).isoformat()}, format='json')
+        self.assertEqual(respuesta.status_code, 200)
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.estado, 'PENDIENTE')
+
+    def test_no_cuenta_cobertura_de_otro_medico(self):
+        otro = Medico.objects.create(documento='cob2', nombres='Otro', rol='Medico', especialidad='General', identificador_profesional='cob2')
+        Disponibilidad.objects.create(medico=otro, inicio=self.cita.inicio, fin=self.cita.fin, tipo='ATENCION')
+        self.verificar_rechazo(self.client.delete(self.url))
+
+    def test_convertir_bloqueo_a_atencion_es_permitido(self):
+        bloqueo = Disponibilidad.objects.create(medico=self.medico, inicio=self.inicio + timedelta(hours=3), fin=self.inicio + timedelta(hours=4), tipo='BLOQUEO')
+        respuesta = self.client.patch(f'/api/agenda/disponibilidades/{bloqueo.pk}/', {'tipo': 'ATENCION'}, format='json')
+        self.assertEqual(respuesta.status_code, 200)
+        bloqueo.refresh_from_db()
+        self.assertEqual(bloqueo.tipo, 'ATENCION')
+
+
+class CoberturaSimultaneaTests(TransactionTestCase):
+    @skipUnlessDBFeature('has_select_for_update')
+    def test_reserva_y_eliminacion_no_dejan_cita_sin_cobertura(self):
+        from core.models import Parameter
+        self.assertEqual(connection.vendor, 'postgresql')
+        usuario = get_user_model().objects.create_user(username='cob_concurrente')
+        Profile.objects.create(user=usuario, role=Profile.Role.RECEPTION)
+        token = Token.objects.create(user=usuario).key
+        medico = Medico.objects.create(documento='cc1', nombres='Médico', rol='Medico', especialidad='General', identificador_profesional='cc1')
+        paciente = Paciente.objects.create(tipo_documento='CEDULA', numero_documento='cc1', nombres='Paciente', fecha_nacimiento=date(2000, 1, 1), contacto='')
+        inicio = timezone.now().replace(microsecond=0) + timedelta(days=1)
+        disponibilidad = Disponibilidad.objects.create(medico=medico, inicio=inicio, fin=inicio + timedelta(hours=1), tipo='ATENCION')
+        Parameter.objects.create(pk=1, duration_minutes=30)
+        barrera = Barrier(2, timeout=10)
+
+        def operacion(tipo):
+            close_old_connections()
+            try:
+                cliente = APIClient()
+                cliente.credentials(HTTP_AUTHORIZATION='Token ' + token)
+                barrera.wait()
+                if tipo == 'reserva':
+                    return cliente.post('/api/agenda/citas/', {'medico': medico.pk, 'paciente': paciente.pk, 'inicio': inicio.isoformat(), 'motivo': 'Control'}, format='json').status_code
+                return cliente.delete(f'/api/agenda/disponibilidades/{disponibilidad.pk}/').status_code
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            reserva, eliminacion = list(executor.map(operacion, ['reserva', 'eliminar']))
+        self.assertIn((reserva, eliminacion), [(201, 400), (400, 204)])
+        if reserva == 201:
+            self.assertTrue(Disponibilidad.objects.filter(pk=disponibilidad.pk).exists())
+            self.assertEqual(Cita.objects.filter(estado='PENDIENTE').count(), 1)
+        else:
+            self.assertFalse(Cita.objects.exists())
