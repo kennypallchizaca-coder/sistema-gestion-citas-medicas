@@ -75,6 +75,427 @@ paths:
               schema:
                 $ref: '#/components/schemas/TokenOutput'
           description: ''
+  /api/colaboradores/:
+    get:
+      operationId: colaboradores_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - colaboradores
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedColaboradorOutputList'
+          description: ''
+    post:
+      operationId: colaboradores_create
+      tags:
+      - colaboradores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ColaboradorInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ColaboradorInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ColaboradorInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColaboradorOutput'
+          description: ''
+  /api/colaboradores/{id}/:
+    get:
+      operationId: colaboradores_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - colaboradores
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColaboradorOutput'
+          description: ''
+    patch:
+      operationId: colaboradores_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - colaboradores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedColaboradorInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedColaboradorInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedColaboradorInput'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColaboradorOutput'
+          description: ''
+  /api/colaboradores/{id}/desactivar/:
+    post:
+      operationId: colaboradores_desactivar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - colaboradores
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColaboradorOutput'
+          description: ''
+  /api/medicos/:
+    get:
+      operationId: medicos_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - medicos
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMedicoOutputList'
+          description: ''
+    post:
+      operationId: medicos_create
+      tags:
+      - medicos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MedicoInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MedicoInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MedicoInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicoOutput'
+          description: ''
+  /api/medicos/{id}/:
+    get:
+      operationId: medicos_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - medicos
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicoOutput'
+          description: ''
+    patch:
+      operationId: medicos_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - medicos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMedicoInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMedicoInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMedicoInput'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicoOutput'
+          description: ''
+  /api/medicos/{id}/desactivar/:
+    post:
+      operationId: medicos_desactivar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - medicos
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicoOutput'
+          description: ''
+  /api/pacientes/:
+    get:
+      operationId: pacientes_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - pacientes
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPacienteOutputList'
+          description: ''
+    post:
+      operationId: pacientes_create
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PacienteInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PacienteInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PacienteInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PacienteOutput'
+          description: ''
+  /api/pacientes/{paciente_id}/receptores/:
+    get:
+      operationId: pacientes_receptores_list
+      parameters:
+      - in: path
+        name: paciente_id
+        schema:
+          type: integer
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - pacientes
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReceptorOutputList'
+          description: ''
+    post:
+      operationId: pacientes_receptores_create
+      parameters:
+      - in: path
+        name: paciente_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceptorInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReceptorInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReceptorInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceptorOutput'
+          description: ''
+  /api/pacientes/{paciente_id}/receptores/{id}/:
+    patch:
+      operationId: pacientes_receptores_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: paciente_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedReceptorInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedReceptorInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedReceptorInput'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceptorOutput'
+          description: ''
+  /api/pacientes/{id}/:
+    get:
+      operationId: pacientes_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - pacientes
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PacienteOutput'
+          description: ''
+    patch:
+      operationId: pacientes_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPacienteInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPacienteInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPacienteInput'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PacienteOutput'
+          description: ''
   /api/parameters/:
     get:
       operationId: parameters_retrieve
@@ -238,6 +659,48 @@ components:
       - entity
       - entity_id
       - id
+    ColaboradorInput:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+        documento:
+          type: string
+          maxLength: 20
+        nombres:
+          type: string
+          maxLength: 150
+        rol:
+          type: string
+          maxLength: 60
+      required:
+      - documento
+      - nombres
+      - rol
+    ColaboradorOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        usuario_id:
+          type: integer
+          nullable: true
+        documento:
+          type: string
+        nombres:
+          type: string
+        rol:
+          type: string
+        activo:
+          type: boolean
+      required:
+      - activo
+      - documento
+      - id
+      - nombres
+      - rol
+      - usuario_id
     LoginInput:
       type: object
       properties:
@@ -249,6 +712,114 @@ components:
       required:
       - password
       - username
+    MedicoInput:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+        documento:
+          type: string
+          maxLength: 20
+        nombres:
+          type: string
+          maxLength: 150
+        rol:
+          type: string
+          default: Médico
+          maxLength: 60
+        especialidad:
+          type: string
+          maxLength: 100
+        identificador_profesional:
+          type: string
+          maxLength: 50
+      required:
+      - documento
+      - especialidad
+      - identificador_profesional
+      - nombres
+    MedicoOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        usuario_id:
+          type: integer
+          nullable: true
+        documento:
+          type: string
+        nombres:
+          type: string
+        rol:
+          type: string
+        activo:
+          type: boolean
+        especialidad:
+          type: string
+        identificador_profesional:
+          type: string
+      required:
+      - activo
+      - documento
+      - especialidad
+      - id
+      - identificador_profesional
+      - nombres
+      - rol
+      - usuario_id
+    PacienteInput:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+        tipo_documento:
+          $ref: '#/components/schemas/TipoDocumentoEnum'
+        numero_documento:
+          type: string
+          maxLength: 20
+        nombres:
+          type: string
+          maxLength: 150
+        fecha_nacimiento:
+          type: string
+          format: date
+        contacto:
+          type: string
+          maxLength: 150
+      required:
+      - fecha_nacimiento
+      - nombres
+      - numero_documento
+      - tipo_documento
+    PacienteOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        usuario_id:
+          type: integer
+          nullable: true
+        tipo_documento:
+          type: string
+        numero_documento:
+          type: string
+        nombres:
+          type: string
+        fecha_nacimiento:
+          type: string
+          format: date
+        contacto:
+          type: string
+      required:
+      - contacto
+      - fecha_nacimiento
+      - id
+      - nombres
+      - numero_documento
+      - tipo_documento
+      - usuario_id
     PaginatedAuditList:
       type: object
       required:
@@ -272,6 +843,98 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Audit'
+    PaginatedColaboradorOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ColaboradorOutput'
+    PaginatedMedicoOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MedicoOutput'
+    PaginatedPacienteOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PacienteOutput'
+    PaginatedReceptorOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceptorOutput'
     PaginatedUserOutputList:
       type: object
       required:
@@ -303,6 +966,78 @@ components:
           minimum: 1
       required:
       - duration_minutes
+    PatchedColaboradorInput:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+        documento:
+          type: string
+          maxLength: 20
+        nombres:
+          type: string
+          maxLength: 150
+        rol:
+          type: string
+          maxLength: 60
+    PatchedMedicoInput:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+        documento:
+          type: string
+          maxLength: 20
+        nombres:
+          type: string
+          maxLength: 150
+        rol:
+          type: string
+          default: Médico
+          maxLength: 60
+        especialidad:
+          type: string
+          maxLength: 100
+        identificador_profesional:
+          type: string
+          maxLength: 50
+    PatchedPacienteInput:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+        tipo_documento:
+          $ref: '#/components/schemas/TipoDocumentoEnum'
+        numero_documento:
+          type: string
+          maxLength: 20
+        nombres:
+          type: string
+          maxLength: 150
+        fecha_nacimiento:
+          type: string
+          format: date
+        contacto:
+          type: string
+          maxLength: 150
+    PatchedReceptorInput:
+      type: object
+      properties:
+        razon_social:
+          type: string
+          maxLength: 200
+        identificacion:
+          type: string
+          maxLength: 20
+        direccion:
+          type: string
+          maxLength: 255
+        contacto:
+          type: string
+          maxLength: 150
     PatchedUserInput:
       type: object
       properties:
@@ -323,6 +1058,46 @@ components:
           type: boolean
         role:
           $ref: '#/components/schemas/RoleEnum'
+    ReceptorInput:
+      type: object
+      properties:
+        razon_social:
+          type: string
+          maxLength: 200
+        identificacion:
+          type: string
+          maxLength: 20
+        direccion:
+          type: string
+          maxLength: 255
+        contacto:
+          type: string
+          maxLength: 150
+      required:
+      - identificacion
+      - razon_social
+    ReceptorOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        paciente_id:
+          type: integer
+        razon_social:
+          type: string
+        identificacion:
+          type: string
+        direccion:
+          type: string
+        contacto:
+          type: string
+      required:
+      - contacto
+      - direccion
+      - id
+      - identificacion
+      - paciente_id
+      - razon_social
     RoleEnum:
       enum:
       - ADMIN
@@ -335,6 +1110,14 @@ components:
         * `RECEPTION` - Recepción
         * `DOCTOR` - Médico
         * `CASHIER` - Caja
+    TipoDocumentoEnum:
+      enum:
+      - CEDULA
+      - PASAPORTE
+      type: string
+      description: |-
+        * `CEDULA` - Cédula
+        * `PASAPORTE` - Pasaporte
     TokenOutput:
       type: object
       properties:
