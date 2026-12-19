@@ -22,11 +22,19 @@ def create_consultation(**data):
 
 
 def patient_history(patient_id):
-    return consultations().filter(patient_id=patient_id).order_by('created_at', 'id')
+    return consultations().filter(patient_id=patient_id).prefetch_related('amendments').order_by('created_at', 'id')
+
+
+def doctor_has_patient(doctor_id, patient_id):
+    return consultations().filter(doctor_id=doctor_id, patient_id=patient_id).exists()
 
 
 def amendments(consultation_id):
     return ConsultationAmendment.objects.filter(consultation_id=consultation_id).order_by('created_at', 'id')
+
+
+def create_amendment(**data):
+    return ConsultationAmendment.objects.create(**data)
 
 
 def prescriptions(consultation_id):

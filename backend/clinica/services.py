@@ -123,3 +123,48 @@ def close_consultation(actor, pk, reason, diagnosis):
     )
     integrations.mark_appointment_attended(consultation.appointment_id)
     return consultation
+
+
+@transaction.atomic
+def create_amendment(actor, consultation_pk, reason, text):
+    _require_doctor(actor)
+    reason = (reason or '').strip()
+    text = (text or '').strip()
+    errors = {}
+    if not reason:
+        errors['reason'] = ['Este campo no puede estar vacío.']
+    if not text:
+        errors['text'] = ['Este campo no puede estar vacío.']
+    if errors:
+        raise ValidationError(errors)
+    consultation = _locked(consultation_pk)
+    _ensure_treating_doctor(consultation, actor)
+    if consultation.status != Consultation.Status.CLOSED:
+        raise Conflict('Solo se puede enmendar una consulta cerrada.')
+    amendment = repo.create_amendment(
+        consultation=consultation,
+        author=actor,
+        reason=reason,
+        text=text,
+    )
+    core_repo.audit(
+        actor,
+        'CONSULTATION_AMENDED',
+        'consultation_amendment',
+        amendment.pk,
+        {'consultation_id': consultation.pk, 'patient_id': consultation.patient_id},
+    )
+    return amendment
+
+
+def get_patient_history(actor, patient_id):
+    if not (actor and actor.is_authenticated and actor.is_active):
+        raise PermissionDenied('No tiene permiso para ver la historia clínica.')
+    role = _role(actor)
+    if role == 'ADMIN':
+        return repo.patient_history(patient_id)
+    if role != 'DOCTOR':
+        raise PermissionDenied('No tiene permiso para ver la historia clínica.')
+    if not repo.doctor_has_patient(actor.pk, patient_id):
+        raise PermissionDenied('No tiene relación clínica con el paciente.')
+    return repo.patient_history(patient_id)

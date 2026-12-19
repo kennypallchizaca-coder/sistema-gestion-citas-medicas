@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
@@ -7,7 +7,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 from core.models import AuditEvent, Profile
 from . import integrations, repositories as repo, services
-from .models import Certificate, Consultation
+from .models import Certificate, Consultation, ConsultationAmendment
 
 
 class ConsultationModelTests(TestCase):
@@ -289,3 +289,195 @@ class ConsultationApiTests(APITestCase):
         self.assertIsNone(consultation.closed_at)
         self.assertEqual(self.appointment.status, 'PROGRAMADA')
         self.assertEqual(AuditEvent.objects.count(), 0)
+
+
+class AmendmentAndHistoryApiTests(APITestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.doctor = user_model.objects.create_user(username='doctor', password='Example-password-587!')
+        Profile.objects.create(user=self.doctor, role='DOCTOR')
+        self.other_doctor = user_model.objects.create_user(username='other', password='Example-password-587!')
+        Profile.objects.create(user=self.other_doctor, role='DOCTOR')
+        self.admin = user_model.objects.create_user(username='admin', password='Example-password-587!')
+        Profile.objects.create(user=self.admin, role='ADMIN')
+        self.reception = user_model.objects.create_user(username='reception', password='Example-password-587!')
+        Profile.objects.create(user=self.reception, role='RECEPTION')
+        self.cashier = user_model.objects.create_user(username='cashier', password='Example-password-587!')
+        Profile.objects.create(user=self.cashier, role='CASHIER')
+        self.base = '/api/clinica/'
+
+    def make_consultation(self, appointment_id, patient_id, doctor, status=Consultation.Status.CLOSED, created_at=None):
+        data = {
+            'appointment_id': appointment_id,
+            'patient_id': patient_id,
+            'doctor_id': doctor.pk,
+            'reason': 'Dolor de cabeza',
+            'diagnosis': 'Cefalea tensional',
+            'notes': 'Notas originales',
+        }
+        if status == Consultation.Status.CLOSED:
+            data.update(status=Consultation.Status.CLOSED, closed_at=timezone.now())
+        consultation = repo.create_consultation(**data)
+        if created_at is not None:
+            Consultation.objects.filter(pk=consultation.pk).update(created_at=created_at)
+            consultation.refresh_from_db()
+        return consultation
+
+    def amend(self, pk, **payload):
+        data = {'reason': 'Corrección', 'text': 'Texto corregido'}
+        data.update(payload)
+        return self.client.post(f'{self.base}consultations/{pk}/amendments/', data)
+
+    def test_authorized_amendment_preserves_original_and_audits(self):
+        consultation = self.make_consultation(501, 55, self.doctor)
+        original = {
+            'status': consultation.status,
+            'reason': consultation.reason,
+            'diagnosis': consultation.diagnosis,
+            'notes': consultation.notes,
+            'closed_at': consultation.closed_at,
+            'updated_at': consultation.updated_at,
+        }
+        self.client.force_authenticate(self.doctor)
+        response = self.amend(consultation.pk, reason='Aclara diagnóstico', text='Paciente refiere...')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data['consultation_id'], consultation.pk)
+        self.assertEqual(response.data['reason'], 'Aclara diagnóstico')
+        self.assertEqual(response.data['text'], 'Paciente refiere...')
+        self.assertEqual(response.data['author_id'], self.doctor.pk)
+        self.assertIsNotNone(response.data['created_at'])
+
+        consultation.refresh_from_db()
+        for field, value in original.items():
+            self.assertEqual(getattr(consultation, field), value)
+
+        first = ConsultationAmendment.objects.get(pk=response.data['id'])
+        self.assertEqual(first.author, self.doctor)
+        self.assertEqual(consultation.amendments.count(), 1)
+
+        event = AuditEvent.objects.get()
+        self.assertEqual(event.actor, self.doctor)
+        self.assertEqual(event.action, 'CONSULTATION_AMENDED')
+        self.assertEqual(event.entity, 'consultation_amendment')
+        self.assertEqual(event.entity_id, str(first.pk))
+        self.assertEqual(event.details, {'consultation_id': consultation.pk, 'patient_id': 55})
+
+        response = self.amend(consultation.pk, reason='Segunda enmienda', text='Ampliación')
+        self.assertEqual(response.status_code, 201)
+        first.refresh_from_db()
+        self.assertEqual(first.reason, 'Aclara diagnóstico')
+        self.assertEqual(first.text, 'Paciente refiere...')
+        self.assertEqual(consultation.amendments.count(), 2)
+        self.assertEqual(AuditEvent.objects.filter(action='CONSULTATION_AMENDED').count(), 2)
+
+    def test_amendment_rejected_when_consultation_not_closed(self):
+        draft = self.make_consultation(502, 55, self.doctor, status=Consultation.Status.DRAFT)
+        self.client.force_authenticate(self.doctor)
+        response = self.amend(draft.pk)
+        self.assertIn(response.status_code, (400, 409))
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(ConsultationAmendment.objects.count(), 0)
+        self.assertEqual(AuditEvent.objects.count(), 0)
+
+    def test_amendment_permissions_and_missing_consultation(self):
+        consultation = self.make_consultation(503, 55, self.doctor)
+        self.client.force_authenticate(self.other_doctor)
+        self.assertEqual(self.amend(consultation.pk).status_code, 403)
+        for user in (self.admin, self.reception, self.cashier):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.amend(consultation.pk).status_code, 403)
+        anonymous = APIClient()
+        self.assertEqual(anonymous.post(
+            f'{self.base}consultations/{consultation.pk}/amendments/',
+            {'reason': 'Motivo', 'text': 'Texto'},
+        ).status_code, 401)
+        self.client.force_authenticate(self.doctor)
+        self.assertEqual(self.amend(99999).status_code, 404)
+        self.assertEqual(ConsultationAmendment.objects.count(), 0)
+        self.assertEqual(AuditEvent.objects.count(), 0)
+
+    def test_amendment_validation_errors_are_per_field(self):
+        consultation = self.make_consultation(504, 55, self.doctor)
+        self.client.force_authenticate(self.doctor)
+        response = self.amend(consultation.pk, reason='   ', text='')
+        self.assertEqual(response.status_code, 400)
+        for field in ('reason', 'text'):
+            self.assertIn(field, response.data)
+            self.assertIsInstance(response.data[field], list)
+        response = self.amend(consultation.pk, reason='Motivo', text='Texto', extra='ignorado')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(ConsultationAmendment.objects.count(), 1)
+
+    def test_history_isolated_by_patient_and_in_stable_order(self):
+        now = timezone.now()
+        patient_10_first = self.make_consultation(601, 10, self.doctor, created_at=now - timedelta(days=3))
+        patient_10_second = self.make_consultation(602, 10, self.other_doctor, created_at=now - timedelta(days=1))
+        patient_20 = self.make_consultation(603, 20, self.doctor, created_at=now - timedelta(days=2))
+
+        first_amendment = repo.create_amendment(
+            consultation=patient_10_first, author=self.doctor, reason='Primera', text='Texto uno'
+        )
+        second_amendment = repo.create_amendment(
+            consultation=patient_10_first, author=self.doctor, reason='Segunda', text='Texto dos'
+        )
+        same_time = now - timedelta(days=2, hours=12)
+        ConsultationAmendment.objects.filter(pk__in=[first_amendment.pk, second_amendment.pk]).update(
+            created_at=same_time
+        )
+        repo.create_amendment(
+            consultation=patient_20, author=self.doctor, reason='Otro paciente', text='No debe aparecer'
+        )
+        repo.create_amendment(
+            consultation=patient_10_second, author=self.other_doctor, reason='Otra fecha', text='Texto tres'
+        )
+
+        self.client.force_authenticate(self.doctor)
+        response = self.client.get(f'{self.base}patients/10/history/')
+        self.assertEqual(response.status_code, 200)
+        ids = [item['id'] for item in response.data]
+        self.assertEqual(ids, [patient_10_first.pk, patient_10_second.pk])
+        self.assertNotIn(patient_20.pk, ids)
+        amendments = response.data[0]['amendments']
+        self.assertEqual([item['id'] for item in amendments], [first_amendment.pk, second_amendment.pk])
+        self.assertEqual([item['reason'] for item in amendments], ['Primera', 'Segunda'])
+        self.assertEqual(amendments[0]['author_id'], self.doctor.pk)
+        self.assertEqual(len(response.data[1]['amendments']), 1)
+
+        response = self.client.get(f'{self.base}patients/20/history/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['id'] for item in response.data], [patient_20.pk])
+
+    def test_history_permissions(self):
+        patient_10 = self.make_consultation(701, 10, self.doctor)
+        patient_30 = self.make_consultation(702, 30, self.other_doctor)
+
+        self.client.force_authenticate(self.doctor)
+        self.assertEqual(self.client.get(f'{self.base}patients/10/history/').status_code, 200)
+        self.assertEqual(self.client.get(f'{self.base}patients/30/history/').status_code, 403)
+        self.assertEqual(self.client.get(f'{self.base}patients/999/history/').status_code, 403)
+
+        self.client.force_authenticate(self.admin)
+        response = self.client.get(f'{self.base}patients/10/history/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['id'] for item in response.data], [patient_10.pk])
+        response = self.client.get(f'{self.base}patients/30/history/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['id'] for item in response.data], [patient_30.pk])
+
+        for user in (self.reception, self.cashier):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.client.get(f'{self.base}patients/10/history/').status_code, 403)
+
+        anonymous = APIClient()
+        self.assertEqual(anonymous.get(f'{self.base}patients/10/history/').status_code, 401)
+
+    def test_rollback_when_amendment_audit_fails(self):
+        consultation = self.make_consultation(801, 55, self.doctor)
+        with patch('core.repositories.audit', side_effect=RuntimeError('synthetic audit failure')):
+            with self.assertRaises(RuntimeError):
+                services.create_amendment(self.doctor, consultation.pk, 'Motivo', 'Texto')
+        self.assertEqual(ConsultationAmendment.objects.count(), 0)
+        self.assertEqual(AuditEvent.objects.count(), 0)
+        consultation.refresh_from_db()
+        self.assertEqual(consultation.reason, 'Dolor de cabeza')
+        self.assertEqual(consultation.diagnosis, 'Cefalea tensional')

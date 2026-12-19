@@ -54,3 +54,23 @@ class ConsultationClose(APIView):
         data.is_valid(raise_exception=True)
         consultation = services.close_consultation(request.user, pk, **data.validated_data)
         return Response(s.ConsultationOutput(consultation).data)
+
+
+class ConsultationAmendmentCreate(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(request=s.AmendmentCreateInput, responses={201: s.AmendmentOutput})
+    def post(self, request, pk):
+        data = s.AmendmentCreateInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        amendment = services.create_amendment(request.user, pk, **data.validated_data)
+        return Response(s.AmendmentOutput(amendment).data, status=status.HTTP_201_CREATED)
+
+
+class PatientHistory(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(responses=s.ConsultationHistoryOutput(many=True))
+    def get(self, request, patient_id):
+        history = services.get_patient_history(request.user, patient_id)
+        return Response(s.ConsultationHistoryOutput(history, many=True).data)

@@ -31,3 +31,21 @@ class ConsultationOutput(serializers.Serializer):
     created_at = serializers.DateTimeField()
     updated_at = serializers.DateTimeField()
     closed_at = serializers.DateTimeField(allow_null=True)
+
+
+class AmendmentCreateInput(serializers.Serializer):
+    reason = serializers.CharField()
+    text = serializers.CharField()
+
+
+class AmendmentOutput(serializers.Serializer):
+    id = serializers.IntegerField()
+    consultation_id = serializers.IntegerField()
+    reason = serializers.CharField()
+    text = serializers.CharField()
+    author_id = serializers.IntegerField()
+    created_at = serializers.DateTimeField()
+
+
+class ConsultationHistoryOutput(ConsultationOutput):
+    amendments = AmendmentOutput(many=True)
