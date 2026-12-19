@@ -1,12 +1,14 @@
 from datetime import date, timedelta
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
 from core.models import Profile, AuditEvent
 from registros.models import Paciente, Receptor, Medico
 from registros import services
+from registros.validadores import cedula_valida
 
 # Solo datos ficticios. 0102030400 es una cédula válida; 0102030405 falla el dígito verificador.
 PACIENTE={'tipo_documento':'CEDULA','numero_documento':'0102030400','nombres':'Paciente Ficticio','fecha_nacimiento':'1990-01-01','contacto':'099000000'}
@@ -56,6 +58,10 @@ class PacienteTests(RegistrosBase):
         self.assertEqual(response.status_code,400)
         self.assertIn('numero_documento',response.data)
         self.assertFalse(Paciente.objects.exists())
+    def test_cedula_prefijo_30_exterior(self):
+        response=self.crear_paciente(numero_documento='3000000004')
+        self.assertEqual(response.status_code,201)
+        self.assertEqual(response.data['numero_documento'],'3000000004')
     def test_fecha_nacimiento_futura(self):
         manana=(timezone.localdate()+timedelta(days=1)).isoformat()
         response=self.crear_paciente(fecha_nacimiento=manana)
@@ -87,6 +93,18 @@ class PacienteTests(RegistrosBase):
         pk=self.crear_paciente().data['id']
         self.assertEqual(self.client.patch(f'/api/pacientes/{pk}/',{'tipo_documento':'PASAPORTE'},format='json').status_code,400)
         self.assertEqual(self.client.patch(f'/api/pacientes/{pk}/',{'numero_documento':'0102030400'},format='json').status_code,400)
+
+class CedulaValidaTests(SimpleTestCase):
+    def test_provincias_validas(self):
+        # 30: ecuatorianos inscritos en el exterior.
+        for numero in ['0102030400','3000000004']:
+            self.assertTrue(cedula_valida(numero),numero)
+    def test_provincias_inexistentes(self):
+        # 2500000001 y 2900000007 tienen el dígito verificador correcto: solo los rechaza la provincia.
+        for numero in ['2500000000','2900000000','2500000001','2900000007']:
+            self.assertFalse(cedula_valida(numero),numero)
+    def test_digito_verificador_incorrecto(self):
+        self.assertFalse(cedula_valida('0102030405'))
 
 class ReceptorTests(RegistrosBase):
     def setUp(self):

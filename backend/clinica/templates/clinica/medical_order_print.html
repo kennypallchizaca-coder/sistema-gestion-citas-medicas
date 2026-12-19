@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Orden médica #{{ order.pk }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 2rem; color: #111; }
+    header { border-bottom: 2px solid #111; margin-bottom: 1.5rem; }
+    section { margin-bottom: 1.5rem; }
+    h1 { font-size: 1.4rem; }
+    h2 { font-size: 1rem; margin-bottom: 0.25rem; }
+    .meta p { margin: 0.25rem 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Orden médica</h1>
+    <p>Orden N.º {{ order.pk }}</p>
+  </header>
+  <section class="meta">
+    <p><strong>Paciente:</strong> {{ consultation.patient_id }}</p>
+    <p><strong>Médico:</strong> {% if doctor %}{{ doctor.get_full_name|default:doctor.username }}{% else %}Médico #{{ consultation.doctor_id }}{% endif %}</p>
+    <p><strong>Fecha:</strong> {{ order.created_at|date:"Y-m-d H:i" }}</p>
+    <p><strong>Tipo:</strong> {{ order.order_type }}</p>
+  </section>
+  <section>
+    <h2>Estudios</h2>
+    <p>{% if order.studies %}{{ order.studies|linebreaksbr }}{% else %}—{% endif %}</p>
+  </section>
+  <section>
+    <h2>Descripción</h2>
+    <p>{% if order.description %}{{ order.description|linebreaksbr }}{% else %}—{% endif %}</p>
+  </section>
+  <section>
+    <h2>Indicaciones</h2>
+    <p>{% if order.indications %}{{ order.indications|linebreaksbr }}{% else %}—{% endif %}</p>
+  </section>
+</body>
+</html>

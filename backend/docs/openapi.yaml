@@ -785,6 +785,438 @@ paths:
               schema:
                 $ref: '#/components/schemas/ResumenOutput'
           description: ''
+  /api/clinica/certificates/:
+    get:
+      operationId: clinica_certificates_list
+      parameters:
+      - in: query
+        name: consultation_id
+        schema:
+          type: integer
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CertificateOutput'
+          description: ''
+  /api/clinica/certificates/{id}/:
+    get:
+      operationId: clinica_certificates_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateOutput'
+          description: ''
+  /api/clinica/certificates/{id}/annul/:
+    post:
+      operationId: clinica_certificates_annul_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CertificateAnnulInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CertificateAnnulInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CertificateAnnulInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateOutput'
+          description: ''
+  /api/clinica/consultations/:
+    post:
+      operationId: clinica_consultations_create
+      tags:
+      - clinica
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultationCreateInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConsultationCreateInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConsultationCreateInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationOutput'
+          description: ''
+  /api/clinica/consultations/{id}/:
+    get:
+      operationId: clinica_consultations_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationOutput'
+          description: ''
+    patch:
+      operationId: clinica_consultations_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedConsultationUpdateInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedConsultationUpdateInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedConsultationUpdateInput'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationOutput'
+          description: ''
+  /api/clinica/consultations/{id}/amendments/:
+    post:
+      operationId: clinica_consultations_amendments_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AmendmentCreateInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AmendmentCreateInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AmendmentCreateInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AmendmentOutput'
+          description: ''
+  /api/clinica/consultations/{id}/certificates/:
+    post:
+      operationId: clinica_consultations_certificates_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CertificateCreateInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CertificateCreateInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CertificateCreateInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateOutput'
+          description: ''
+  /api/clinica/consultations/{id}/close/:
+    post:
+      operationId: clinica_consultations_close_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultationCloseInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConsultationCloseInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConsultationCloseInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultationOutput'
+          description: ''
+  /api/clinica/consultations/{id}/medical-orders/:
+    post:
+      operationId: clinica_consultations_medical_orders_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MedicalOrderCreateInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MedicalOrderCreateInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MedicalOrderCreateInput'
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicalOrderOutput'
+          description: ''
+  /api/clinica/consultations/{id}/prescriptions/:
+    post:
+      operationId: clinica_consultations_prescriptions_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrescriptionCreateInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrescriptionCreateInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrescriptionCreateInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrescriptionOutput'
+          description: ''
+  /api/clinica/medical-orders/:
+    get:
+      operationId: clinica_medical_orders_list
+      parameters:
+      - in: query
+        name: consultation_id
+        schema:
+          type: integer
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MedicalOrderOutput'
+          description: ''
+  /api/clinica/medical-orders/{id}/:
+    get:
+      operationId: clinica_medical_orders_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicalOrderOutput'
+          description: ''
+  /api/clinica/medical-orders/{id}/print/:
+    get:
+      operationId: clinica_medical_orders_print_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            text/html:
+              schema:
+                type: string
+          description: ''
+  /api/clinica/patients/{patient_id}/history/:
+    get:
+      operationId: clinica_patients_history_list
+      parameters:
+      - in: path
+        name: patient_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConsultationHistoryOutput'
+          description: ''
+  /api/clinica/prescriptions/:
+    get:
+      operationId: clinica_prescriptions_list
+      parameters:
+      - in: query
+        name: consultation_id
+        schema:
+          type: integer
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PrescriptionOutput'
+          description: ''
+  /api/clinica/prescriptions/{id}/:
+    get:
+      operationId: clinica_prescriptions_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrescriptionOutput'
+          description: ''
   /api/colaboradores/:
     get:
       operationId: colaboradores_list
@@ -1371,6 +1803,39 @@ paths:
           description: No response body
 components:
   schemas:
+    AmendmentCreateInput:
+      type: object
+      properties:
+        reason:
+          type: string
+        text:
+          type: string
+      required:
+      - reason
+      - text
+    AmendmentOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        consultation_id:
+          type: integer
+        reason:
+          type: string
+        text:
+          type: string
+        author_id:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - author_id
+      - consultation_id
+      - created_at
+      - id
+      - reason
+      - text
     AsientoOutput:
       type: object
       properties:
@@ -1433,6 +1898,80 @@ components:
           type: string
       required:
       - motivo
+    CertificateAnnulInput:
+      type: object
+      properties:
+        reason:
+          type: string
+      required:
+      - reason
+    CertificateCreateInput:
+      type: object
+      properties:
+        description:
+          type: string
+        rest_start_date:
+          type: string
+          format: date
+        rest_end_date:
+          type: string
+          format: date
+      required:
+      - description
+      - rest_end_date
+      - rest_start_date
+    CertificateOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        consultation_id:
+          type: integer
+        doctor_id:
+          type: integer
+        patient_id:
+          type: integer
+        description:
+          type: string
+        rest_start_date:
+          type: string
+          format: date
+        rest_end_date:
+          type: string
+          format: date
+        issued_by_id:
+          type: integer
+        issued_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+        annulled_by_id:
+          type: integer
+          nullable: true
+        annulled_at:
+          type: string
+          format: date-time
+          nullable: true
+        annulment_reason:
+          type: string
+      required:
+      - annulled_at
+      - annulled_by_id
+      - annulment_reason
+      - code
+      - consultation_id
+      - description
+      - doctor_id
+      - id
+      - issued_at
+      - issued_by_id
+      - patient_id
+      - rest_end_date
+      - rest_start_date
+      - status
     CitaConsultaOutput:
       type: object
       properties:
@@ -1605,6 +2144,117 @@ components:
       - receptor_identificacion
       - receptor_razon_social
       - total
+    ConsultationCloseInput:
+      type: object
+      properties:
+        reason:
+          type: string
+        diagnosis:
+          type: string
+      required:
+      - diagnosis
+      - reason
+    ConsultationCreateInput:
+      type: object
+      properties:
+        appointment_id:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+        diagnosis:
+          type: string
+        notes:
+          type: string
+      required:
+      - appointment_id
+    ConsultationHistoryOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        appointment_id:
+          type: integer
+        patient_id:
+          type: integer
+        doctor_id:
+          type: integer
+        status:
+          type: string
+        reason:
+          type: string
+        diagnosis:
+          type: string
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        amendments:
+          type: array
+          items:
+            $ref: '#/components/schemas/AmendmentOutput'
+      required:
+      - amendments
+      - appointment_id
+      - closed_at
+      - created_at
+      - diagnosis
+      - doctor_id
+      - id
+      - notes
+      - patient_id
+      - reason
+      - status
+      - updated_at
+    ConsultationOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        appointment_id:
+          type: integer
+        patient_id:
+          type: integer
+        doctor_id:
+          type: integer
+        status:
+          type: string
+        reason:
+          type: string
+        diagnosis:
+          type: string
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - appointment_id
+      - closed_at
+      - created_at
+      - diagnosis
+      - doctor_id
+      - id
+      - notes
+      - patient_id
+      - reason
+      - status
+      - updated_at
     CuentaInput:
       type: object
       properties:
@@ -1782,6 +2432,50 @@ components:
       required:
       - password
       - username
+    MedicalOrderCreateInput:
+      type: object
+      properties:
+        order_type:
+          type: string
+          maxLength: 40
+        description:
+          type: string
+        studies:
+          type: string
+        indications:
+          type: string
+    MedicalOrderOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        consultation_id:
+          type: integer
+        doctor_id:
+          type: integer
+        patient_id:
+          type: integer
+        order_type:
+          type: string
+        description:
+          type: string
+        studies:
+          type: string
+        indications:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - consultation_id
+      - created_at
+      - description
+      - doctor_id
+      - id
+      - indications
+      - order_type
+      - patient_id
+      - studies
     MedicoInput:
       type: object
       properties:
@@ -2191,6 +2885,15 @@ components:
         rol:
           type: string
           maxLength: 60
+    PatchedConsultationUpdateInput:
+      type: object
+      properties:
+        reason:
+          type: string
+        diagnosis:
+          type: string
+        notes:
+          type: string
     PatchedCuentaCambio:
       type: object
       properties:
@@ -2299,6 +3002,86 @@ components:
           type: boolean
         role:
           $ref: '#/components/schemas/RoleEnum'
+    PrescriptionCreateInput:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrescriptionItemInput'
+      required:
+      - items
+    PrescriptionItemInput:
+      type: object
+      properties:
+        medication:
+          type: string
+          maxLength: 200
+        dose:
+          type: string
+          maxLength: 120
+        frequency:
+          type: string
+          maxLength: 120
+        duration:
+          type: string
+          maxLength: 120
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+      - dose
+      - duration
+      - frequency
+      - medication
+      - quantity
+    PrescriptionItemOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        medication:
+          type: string
+        dose:
+          type: string
+        frequency:
+          type: string
+        duration:
+          type: string
+        quantity:
+          type: integer
+      required:
+      - dose
+      - duration
+      - frequency
+      - id
+      - medication
+      - quantity
+    PrescriptionOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        consultation_id:
+          type: integer
+        doctor_id:
+          type: integer
+        patient_id:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrescriptionItemOutput'
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - consultation_id
+      - created_at
+      - doctor_id
+      - id
+      - items
+      - patient_id
     ReceptorInput:
       type: object
       properties:

@@ -556,3 +556,44 @@ class CoberturaSimultaneaTests(TransactionTestCase):
             self.assertEqual(Cita.objects.filter(estado='PENDIENTE').count(), 1)
         else:
             self.assertFalse(Cita.objects.exists())
+
+
+class CedulaExteriorTemporalTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user(username='exterior_recepcion')
+        Profile.objects.create(user=self.usuario, role=Profile.Role.RECEPTION)
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.usuario)
+        self.url = '/api/v1/pacientes/3000000004/citas'
+
+    def test_cedula_exterior_valida_recepcion(self):
+        respuesta = self.client.get(self.url)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.data, [])
+
+    def test_paciente_vinculado_y_control_identidad(self):
+        usuario = get_user_model().objects.create_user(username='exterior_paciente')
+        Paciente.objects.create(usuario=usuario, tipo_documento='CEDULA', numero_documento='3000000004', nombres='Paciente ficticio', fecha_nacimiento=date(2000, 1, 1), contacto='')
+        self.client.force_authenticate(user=usuario)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.assertEqual(self.client.get('/api/v1/pacientes/0102030400/citas').status_code, 403)
+
+    def test_rechaza_cedula_exterior_con_digito_invalido(self):
+        self.assertEqual(self.client.get('/api/v1/pacientes/3000000005/citas').status_code, 400)
+        self.assertEqual(self.client.get('/api/v1/pacientes/3060000004/citas').status_code, 400)
+        self.assertEqual(self.client.get('/api/v1/pacientes/300000004/citas').status_code, 400)
+
+
+class CedulaExteriorValidadorTests(SimpleTestCase):
+    def test_reutiliza_validador_compartido_si_ya_acepta_el_prefijo(self):
+        from unittest.mock import patch
+        from registros.validadores import cedula_valida
+        with patch('agenda.validadores.cedula_valida', return_value=True) as validar:
+            self.assertTrue(cedula_valida('3000000004'))
+            validar.assert_called_once_with('3000000004')
+
+    def test_valores_invalidos_no_producen_error(self):
+        from registros.validadores import cedula_valida
+        for valor in (None, '', '300000000', '30000000044', '３０00000004', '3000000005', '3060000004', '3100000004'):
+            with self.subTest(valor=valor):
+                self.assertFalse(cedula_valida(valor))

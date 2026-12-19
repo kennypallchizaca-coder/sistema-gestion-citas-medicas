@@ -10,7 +10,7 @@ Pacientes, receptores (facturación a terceros), colaboradores y médicos. Sigue
 
 | Requisito | Qué se implementa | Dónde | Pruebas |
 |---|---|---|---|
-| RF04 Registro del paciente | Documento único por tipo, cédula válida, fecha de nacimiento no futura, corrección auditada | `models.Paciente`, `services.guardar_paciente`, `validadores.cedula_valida` | `PacienteTests` |
+| RF04 Registro del paciente | Documento único por tipo, cédula válida (provincia 01–24 o 30, ecuatorianos inscritos en el exterior), fecha de nacimiento no futura, corrección auditada | `models.Paciente`, `services.guardar_paciente`, `validadores.cedula_valida` | `PacienteTests`, `CedulaValidaTests` |
 | RF05 Facturación a terceros | Receptor ligado a un paciente sin modificar su identidad clínica | `models.Receptor`, `services.guardar_receptor` | `ReceptorTests` |
 | RF06 Médicos y colaboradores | Alta, corrección y desactivación sin borrado físico; médico inactivo no recibe citas y sigue consultable | `models.Colaborador`, `models.Medico`, `services.medico_activo` | `ColaboradorMedicoTests` |
 | RNF01 Control de acceso | Sesión y perfil verificados en servidor: 401 sin token, 403 sin permiso | `views.AccesoPacientes`, `views.AccesoColaboradores` | `PermisoTests` |
@@ -94,7 +94,7 @@ from registros.validadores import cedula_valida
 ## Decisiones de diseño
 
 - **`tipo_documento` sin RUC**: solo `CEDULA` y `PASAPORTE`. El RUC es de facturación y va en `Receptor.identificacion`; así una persona no queda registrada dos veces (cédula y cédula+001).
-- **Cédula con módulo 10**: 10 dígitos, provincia 01–24, tercer dígito menor que 6 y dígito verificador. En un PATCH, `tipo_documento` y `numero_documento` se envían juntos. Pasaporte: solo no vacío y máximo 20 caracteres.
+- **Cédula con módulo 10**: 10 dígitos, provincia 01–24 o 30 (ecuatorianos inscritos en el exterior, Resolución 140 de 2012 del Registro Civil), tercer dígito menor que 6 y dígito verificador. En un PATCH, `tipo_documento` y `numero_documento` se envían juntos. Pasaporte: solo no vacío y máximo 20 caracteres.
 - **`usuario_id` solo ADMIN**: opcional; `null` desvincula. Id inexistente → 400; usuario ya vinculado → 400 con la clave `usuario_id`.
 - **Desactivar por `POST .../desactivar/`**: no hay borrado físico (RF06). Se audita como `COLABORADOR_DESACTIVADO` o `MEDICO_DESACTIVADO` para poder filtrarlo en la bitácora (RF24).
 - **Médicos solo por sus rutas**: `/api/colaboradores/{id}/` rechaza editar o desactivar un médico (400), para que siempre se audite como `MEDICO_*` y pase por sus validaciones.
@@ -115,8 +115,30 @@ Desde `backend/`:
 .venv/Scripts/python.exe manage.py test
 ```
 
-Resultado: **29 pruebas de registros** (9 de RF04, 6 de RF05, 7 de RF06, 6 de permisos y 1 de integridad) y **43 en total** con las 14 de `core`, todas correctas.
-Solo datos ficticios: `0102030400` es una cédula válida (conserva el cero inicial) y `0102030405` es un ejemplo inválido por dígito verificador.
+Resultado: **33 pruebas de registros** (10 de pacientes y 3 de `cedula_valida` para RF04, 6 de RF05, 7 de RF06, 6 de permisos y 1 de integridad) y **47 en total** con las 14 de `core`, todas correctas.
+Solo datos ficticios: `0102030400` es una cédula válida (conserva el cero inicial) y `0102030405` es un ejemplo inválido por dígito verificador. `3000000004` es una cédula válida con prefijo 30 (exterior); `2500000001` y `2900000007` se rechazan solo por provincia inexistente.
+
+## Evidencia
+
+Los criterios entre comillas están copiados de la SRS (T02.01). Las filas marcadas como *decisión del módulo* no son criterios de la SRS.
+Salida completa: [pruebas-registros-postgresql.txt](../docs/pruebas-registros-postgresql.txt). Es la ejecución local de `manage.py test --verbosity 2` sobre PostgreSQL (base temporal `test_consultorio`) con el código del commit `7b4c491`: `Ran 47 tests` y `OK`, con 33 pruebas de registros y 14 de core.
+GitHub Actions (`.github/workflows/ci.yml`) está configurado para ejecutar las mismas pruebas con PostgreSQL 17 en cada push y pull request. Esta tabla no se basa en ningún resultado de CI.
+
+| Requisito | Criterio de aceptación | Prueba(s) | Resultado |
+|---|---|---|---|
+| RF04 | «Rechaza un documento duplicado del mismo tipo» | `PacienteTests.test_documento_duplicado_mismo_tipo` | OK |
+| RF04 | «y fechas de nacimiento futuras» | `PacienteTests.test_fecha_nacimiento_futura` | OK |
+| RF04 | «Permite corregir datos con auditoría» | `PacienteTests.test_correccion_auditada`, `PacienteTests.test_patch_sin_cambios_no_audita` | OK |
+| RF04 | «La cédula se guarda como texto para preservar ceros iniciales» (SRS 8.1) | `PacienteTests.test_crear_conserva_ceros` | OK |
+| RF04 | Cédula válida, provincia 01–24 o 30 (exterior), módulo 10 (*decisión del módulo*) | `PacienteTests.test_cedula_invalida`, `PacienteTests.test_cedula_prefijo_30_exterior`, `CedulaValidaTests.test_provincias_validas`, `CedulaValidaTests.test_provincias_inexistentes`, `CedulaValidaTests.test_digito_verificador_incorrecto` | OK |
+| RF04 | Campos obligatorios y PATCH coherente (*decisión del módulo*) | `PacienteTests.test_nombres_vacios`, `PacienteTests.test_patch_tipo_y_numero_juntos`, `PacienteTests.test_paciente_inexistente_404` | OK |
+| RF05 | «Permite asociar un tercero al paciente sin sustituir la identidad clínica del paciente» | `ReceptorTests.test_crear_no_modifica_paciente`, `ReceptorTests.test_paciente_en_cuerpo_se_ignora`, `ReceptorTests.test_receptor_de_otro_paciente`, `ReceptorTests.test_paciente_inexistente` | OK |
+| RF05 | Receptor único por paciente (S4) y corrección auditada (*decisión del módulo*) | `ReceptorTests.test_receptor_duplicado_mismo_paciente`, `ReceptorTests.test_corregir_receptor` | OK |
+| RF06 | «Un médico inactivo no recibe nuevas citas» | `ColaboradorMedicoTests.test_medico_activo_contrato` (contrato `medico_activo` para Agenda), `ColaboradorMedicoTests.test_desactivar_medico` | OK |
+| RF06 | «Su historial de atención permanece consultable» (aquí: el médico desactivado sigue consultable; el historial de atención es de Clínica) | `ColaboradorMedicoTests.test_desactivar_medico` | OK |
+| RF06 | Registro de colaborador y médico, documento e identificador profesional únicos, sin borrado físico | `ColaboradorMedicoTests.test_medico_sin_rol`, `ColaboradorMedicoTests.test_duplicados`, `ColaboradorMedicoTests.test_desactivar_colaborador`, `ColaboradorMedicoTests.test_medico_por_ruta_de_colaboradores`, `ColaboradorMedicoTests.test_activo_e_id_se_ignoran` | OK |
+| RNF01 | «Toda petición a datos protegidos verifica sesión y perfil en servidor» (solo en las rutas de este módulo; RF11 y el acceso clínico se prueban en otros módulos) | `PermisoTests.test_sin_token_401`, `PermisoTests.test_caja_solo_lee_pacientes_y_receptores`, `PermisoTests.test_doctor_lee_pacientes`, `PermisoTests.test_recepcion_no_crea_medicos`, `PermisoTests.test_usuario_id_solo_admin`, `PermisoTests.test_usuario_ya_vinculado` | OK |
+| RNF07 | «Una falla inducida antes del cierre de transacción no deja citas duplicadas ni asientos parciales». La SRS lo exige para reservas y movimientos contables; aquí se aplica el mismo principio: si la auditoría falla, no se guarda el paciente | `IntegridadTests.test_rollback_si_falla_auditoria` | OK |
 
 ## Pendientes para el grupo
 
@@ -125,3 +147,21 @@ Solo datos ficticios: `0102030400` es una cédula válida (conserva el cero inic
 - **Finales de línea**: varios archivos ya subidos (core, config, docs, README, `.github`, scripts) están guardados con CRLF en el repositorio, pero `.gitattributes` exige LF en `.py`, `.md` y `.yml`. Al clonar en Windows, git muestra unos 25 archivos como modificados sin haberlos tocado. Se resolvió solo en una copia local con `.git/info/attributes` (`* -text`). La solución definitiva es que **una sola persona** ejecute `git add --renormalize .` y suba ese commit antes de unir los módulos.
 - **`docs/openapi.yaml` es generado**: cada módulo lo regenera, así que habrá conflictos al unir ramas. Quien haga el último merge debe regenerarlo una vez más con `manage.py spectacular --file docs/openapi.yaml --validate --fail-on-warn`.
 - **Issue #10** (verificación integrada): pendiente.
+
+## Uso de IA
+
+Herramientas utilizadas:
+
+- Claude (chat): orientación, preparación del archivo de contexto del módulo y auditoría final.
+- Claude Code (app de escritorio, modelo Claude Opus 5.5): generación del código en cinco etapas (modelos, servicios, API, pruebas y documentación), en modo plan y manual, sin `git push` y con confirmación de cada commit.
+
+Correcciones hechas tras revisar lo generado:
+
+- `tipo_documento` sin RUC; CHECK de campos obligatorios no vacíos; receptor único por paciente.
+- Desactivación auditada como `*_DESACTIVADO` (RF24); los médicos solo se editan por su propia ruta.
+- `cedula_valida` como función reutilizable; `usuario_id` solo para ADMIN y clave de error `usuario_id`.
+- Lectura de pacientes y receptores para CASHIER (RF17), que corrige una regla propuesta por la IA sin contrastarla con la SRS.
+- Migración con finales de línea LF.
+- Cédulas con prefijo 30, tras la revisión del grupo, con pruebas de rechazo por provincia que tienen el dígito verificador correcto.
+
+Prompts, respuestas y revisión crítica completas en mi informe individual.
