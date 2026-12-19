@@ -1,5 +1,7 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -74,3 +76,45 @@ class PatientHistory(APIView):
     def get(self, request, patient_id):
         history = services.get_patient_history(request.user, patient_id)
         return Response(s.ConsultationHistoryOutput(history, many=True).data)
+
+
+class PrescriptionCreate(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(request=s.PrescriptionCreateInput, responses={201: s.PrescriptionOutput})
+    def post(self, request, pk):
+        data = s.PrescriptionCreateInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        prescription = services.create_prescription(request.user, pk, data.validated_data['items'])
+        return Response(s.PrescriptionOutput(prescription).data, status=status.HTTP_201_CREATED)
+
+
+class PrescriptionList(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(name='consultation_id', type=OpenApiTypes.INT, required=False),
+        ],
+        responses=s.PrescriptionOutput(many=True),
+    )
+    def get(self, request):
+        consultation_id = request.query_params.get('consultation_id')
+        if consultation_id is not None:
+            try:
+                consultation_id = int(consultation_id)
+            except (TypeError, ValueError):
+                raise ValidationError({'consultation_id': ['Debe ser un entero.']})
+            if consultation_id < 1:
+                raise ValidationError({'consultation_id': ['Debe ser un entero mayor o igual a 1.']})
+        prescriptions = services.list_prescriptions(request.user, consultation_id)
+        return Response(s.PrescriptionOutput(prescriptions, many=True).data)
+
+
+class PrescriptionDetail(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(responses=s.PrescriptionOutput)
+    def get(self, request, pk):
+        prescription = services.get_prescription(request.user, pk)
+        return Response(s.PrescriptionOutput(prescription).data)

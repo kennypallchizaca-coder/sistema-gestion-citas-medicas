@@ -4,7 +4,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from core import repositories as core_repo
 from . import integrations, repositories as repo
-from .models import Consultation
+from .models import Consultation, Prescription
 
 
 class Conflict(APIException):
@@ -168,3 +168,90 @@ def get_patient_history(actor, patient_id):
     if not repo.doctor_has_patient(actor.pk, patient_id):
         raise PermissionDenied('No tiene relación clínica con el paciente.')
     return repo.patient_history(patient_id)
+
+
+def _prescription_fields(item):
+    fields = {}
+    for field in ('medication', 'dose', 'frequency', 'duration'):
+        value = item.get(field)
+        value = value.strip() if isinstance(value, str) else ''
+        if not value:
+            fields[field] = ['Este campo no puede estar vacío.']
+        else:
+            fields[field] = value
+    try:
+        quantity = int(item.get('quantity'))
+    except (TypeError, ValueError):
+        quantity = 0
+    if quantity < 1:
+        fields['quantity'] = ['Debe ser un entero mayor o igual a 1.']
+    else:
+        fields['quantity'] = quantity
+    return fields
+
+
+@transaction.atomic
+def create_prescription(actor, consultation_pk, items):
+    _require_doctor(actor)
+    if not items:
+        raise ValidationError({'items': ['Debe incluir al menos un ítem.']})
+    cleaned = []
+    errors = {}
+    for index, item in enumerate(items):
+        fields = _prescription_fields(item)
+        item_errors = {key: value for key, value in fields.items() if isinstance(value, list)}
+        if item_errors:
+            errors[index] = item_errors
+        else:
+            cleaned.append(fields)
+    if errors:
+        raise ValidationError({'items': errors})
+    consultation = _locked(consultation_pk)
+    _ensure_treating_doctor(consultation, actor)
+    if consultation.status != Consultation.Status.CLOSED:
+        raise Conflict('Solo se puede prescribir desde una consulta cerrada.')
+    prescription = repo.create_prescription(consultation=consultation)
+    for item in cleaned:
+        repo.create_prescription_item(prescription=prescription, **item)
+    core_repo.audit(
+        actor,
+        'PRESCRIPTION_CREATED',
+        'prescription',
+        prescription.pk,
+        {
+            'consultation_id': consultation.pk,
+            'patient_id': consultation.patient_id,
+            'item_count': len(cleaned),
+        },
+    )
+    return repo.prescription_by_id(prescription.pk)
+
+
+def get_prescription(actor, pk):
+    role = _role(actor)
+    if role not in ('DOCTOR', 'ADMIN'):
+        raise PermissionDenied('No tiene permiso para ver prescripciones.')
+    try:
+        prescription = repo.prescription_by_id(pk)
+    except Prescription.DoesNotExist:
+        raise NotFound('Prescripción inexistente.')
+    if role == 'DOCTOR' and prescription.consultation.doctor_id != actor.pk:
+        raise PermissionDenied('Solo el médico tratante puede ver esta prescripción.')
+    return prescription
+
+
+def list_prescriptions(actor, consultation_id=None):
+    role = _role(actor)
+    if role not in ('DOCTOR', 'ADMIN'):
+        raise PermissionDenied('No tiene permiso para ver prescripciones.')
+    if consultation_id is not None:
+        try:
+            consultation = repo.consultation_by_id(consultation_id)
+        except Consultation.DoesNotExist:
+            raise NotFound('Consulta inexistente.')
+        if role == 'DOCTOR':
+            _ensure_treating_doctor(consultation, actor)
+        return repo.prescriptions(consultation.pk)
+    if role == 'ADMIN':
+        return repo.all_prescriptions()
+    return repo.doctor_prescriptions(actor.pk)

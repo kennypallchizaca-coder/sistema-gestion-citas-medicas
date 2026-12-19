@@ -41,6 +41,31 @@ def prescriptions(consultation_id):
     return Prescription.objects.filter(consultation_id=consultation_id).order_by('created_at', 'id')
 
 
+def prescription_by_id(pk):
+    return Prescription.objects.select_related('consultation').prefetch_related('items').get(pk=pk)
+
+
+def doctor_prescriptions(doctor_id):
+    return (
+        Prescription.objects.filter(consultation__doctor_id=doctor_id)
+        .select_related('consultation')
+        .prefetch_related('items')
+        .order_by('created_at', 'id')
+    )
+
+
+def all_prescriptions():
+    return Prescription.objects.select_related('consultation').prefetch_related('items').order_by('created_at', 'id')
+
+
+def create_prescription(**data):
+    return Prescription.objects.create(**data)
+
+
+def create_prescription_item(**data):
+    return PrescriptionItem.objects.create(**data)
+
+
 def medical_orders(consultation_id):
     return MedicalOrder.objects.filter(consultation_id=consultation_id).order_by('created_at', 'id')
 

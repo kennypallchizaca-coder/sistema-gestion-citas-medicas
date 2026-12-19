@@ -49,3 +49,33 @@ class AmendmentOutput(serializers.Serializer):
 
 class ConsultationHistoryOutput(ConsultationOutput):
     amendments = AmendmentOutput(many=True)
+
+
+class PrescriptionItemInput(serializers.Serializer):
+    medication = serializers.CharField(max_length=200)
+    dose = serializers.CharField(max_length=120)
+    frequency = serializers.CharField(max_length=120)
+    duration = serializers.CharField(max_length=120)
+    quantity = serializers.IntegerField(min_value=1)
+
+
+class PrescriptionCreateInput(serializers.Serializer):
+    items = PrescriptionItemInput(many=True, allow_empty=False)
+
+
+class PrescriptionItemOutput(serializers.Serializer):
+    id = serializers.IntegerField()
+    medication = serializers.CharField()
+    dose = serializers.CharField()
+    frequency = serializers.CharField()
+    duration = serializers.CharField()
+    quantity = serializers.IntegerField()
+
+
+class PrescriptionOutput(serializers.Serializer):
+    id = serializers.IntegerField()
+    consultation_id = serializers.IntegerField()
+    doctor_id = serializers.IntegerField(source='consultation.doctor_id')
+    patient_id = serializers.IntegerField(source='consultation.patient_id')
+    items = PrescriptionItemOutput(many=True)
+    created_at = serializers.DateTimeField()

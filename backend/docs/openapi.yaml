@@ -215,6 +215,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConsultationOutput'
           description: ''
+  /api/clinica/consultations/{id}/prescriptions/:
+    post:
+      operationId: clinica_consultations_prescriptions_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrescriptionCreateInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrescriptionCreateInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrescriptionCreateInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrescriptionOutput'
+          description: ''
   /api/clinica/patients/{patient_id}/history/:
     get:
       operationId: clinica_patients_history_list
@@ -236,6 +268,47 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ConsultationHistoryOutput'
+          description: ''
+  /api/clinica/prescriptions/:
+    get:
+      operationId: clinica_prescriptions_list
+      parameters:
+      - in: query
+        name: consultation_id
+        schema:
+          type: integer
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PrescriptionOutput'
+          description: ''
+  /api/clinica/prescriptions/{id}/:
+    get:
+      operationId: clinica_prescriptions_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrescriptionOutput'
           description: ''
   /api/parameters/:
     get:
@@ -638,6 +711,86 @@ components:
           type: boolean
         role:
           $ref: '#/components/schemas/RoleEnum'
+    PrescriptionCreateInput:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrescriptionItemInput'
+      required:
+      - items
+    PrescriptionItemInput:
+      type: object
+      properties:
+        medication:
+          type: string
+          maxLength: 200
+        dose:
+          type: string
+          maxLength: 120
+        frequency:
+          type: string
+          maxLength: 120
+        duration:
+          type: string
+          maxLength: 120
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+      - dose
+      - duration
+      - frequency
+      - medication
+      - quantity
+    PrescriptionItemOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        medication:
+          type: string
+        dose:
+          type: string
+        frequency:
+          type: string
+        duration:
+          type: string
+        quantity:
+          type: integer
+      required:
+      - dose
+      - duration
+      - frequency
+      - id
+      - medication
+      - quantity
+    PrescriptionOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        consultation_id:
+          type: integer
+        doctor_id:
+          type: integer
+        patient_id:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrescriptionItemOutput'
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - consultation_id
+      - created_at
+      - doctor_id
+      - id
+      - items
+      - patient_id
     RoleEnum:
       enum:
       - ADMIN
