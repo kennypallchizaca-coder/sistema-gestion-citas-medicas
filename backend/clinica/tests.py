@@ -1,6 +1,10 @@
+import os
 from datetime import date, timedelta
+from io import StringIO
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.utils import timezone
@@ -1230,3 +1234,36 @@ class CertificateApiTests(APITestCase):
         self.assertIsNone(certificate.annulled_at)
         self.assertEqual(certificate.annulment_reason, '')
         self.assertEqual(AuditEvent.objects.count(), 1)
+
+
+class SeedClinicaDemoCommandTests(TestCase):
+    password = 'Example-password-587!'
+
+    def test_seed_command_is_idempotent(self):
+        with patch.dict(os.environ, {'DEMO_CLINICA_PASSWORD': self.password}, clear=False):
+            call_command('seed_clinica_demo', verbosity=0, stdout=StringIO())
+            call_command('seed_clinica_demo', verbosity=0, stdout=StringIO())
+
+        self.assertEqual(get_user_model().objects.count(), 4)
+        self.assertEqual(Profile.objects.count(), 4)
+        self.assertEqual(
+            set(Profile.objects.values_list('role', flat=True)),
+            {'DOCTOR', 'ADMIN', 'RECEPTION', 'CASHIER'},
+        )
+        self.assertTrue(get_user_model().objects.get(username='medico.demo').check_password(self.password))
+        consultation = Consultation.objects.get()
+        self.assertEqual(consultation.status, Consultation.Status.CLOSED)
+        self.assertEqual(consultation.appointment_id, 9001)
+        self.assertEqual(consultation.patient_id, 9001)
+        self.assertEqual(Consultation.objects.count(), 1)
+        self.assertEqual(ConsultationAmendment.objects.count(), 1)
+        self.assertEqual(Prescription.objects.count(), 1)
+        self.assertEqual(PrescriptionItem.objects.count(), 1)
+        self.assertEqual(MedicalOrder.objects.count(), 1)
+        self.assertEqual(Certificate.objects.count(), 1)
+
+    def test_seed_command_requires_password(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(CommandError):
+                call_command('seed_clinica_demo', verbosity=0, stdout=StringIO())
+        self.assertEqual(Consultation.objects.count(), 0)
