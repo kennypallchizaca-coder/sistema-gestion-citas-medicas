@@ -3,6 +3,214 @@ info:
   title: Consultorio Grupo 01 — Alex Guaman
   version: 1.0.0
 paths:
+  /api/agenda/citas/:
+    post:
+      operationId: agenda_citas_create
+      tags:
+      - agenda
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservaInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReservaInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReservaInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CitaOutput'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          description: No response body
+        '403':
+          description: No response body
+        '409':
+          description: No response body
+  /api/agenda/citas/{id}/cancelar/:
+    post:
+      operationId: agenda_citas_cancelar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - agenda
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelacionInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CancelacionInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CancelacionInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CitaOutput'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          description: No response body
+        '403':
+          description: No response body
+        '404':
+          description: No response body
+  /api/agenda/citas/{id}/reprogramar/:
+    post:
+      operationId: agenda_citas_reprogramar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - agenda
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReprogramacionInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReprogramacionInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReprogramacionInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CitaOutput'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          description: No response body
+        '403':
+          description: No response body
+        '404':
+          description: No response body
+        '409':
+          description: No response body
+  /api/agenda/disponibilidades/:
+    get:
+      operationId: agenda_disponibilidades_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - agenda
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDisponibilidadOutputList'
+          description: ''
+    post:
+      operationId: agenda_disponibilidades_create
+      tags:
+      - agenda
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisponibilidadInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DisponibilidadInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DisponibilidadInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisponibilidadOutput'
+          description: ''
+  /api/agenda/disponibilidades/{id}/:
+    patch:
+      operationId: agenda_disponibilidades_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - agenda
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDisponibilidadUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDisponibilidadUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDisponibilidadUpdate'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisponibilidadOutput'
+          description: ''
+    delete:
+      operationId: agenda_disponibilidades_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - agenda
+      security:
+      - tokenAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/audit/:
     get:
       operationId: audit_list
@@ -631,6 +839,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserOutput'
           description: ''
+  /api/v1/pacientes/{cedula}/citas:
+    get:
+      operationId: v1_pacientes_citas_list
+      parameters:
+      - in: path
+        name: cedula
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CitaConsultaOutput'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          description: No response body
+        '403':
+          description: No response body
 components:
   schemas:
     Audit:
@@ -659,6 +895,66 @@ components:
       - entity
       - entity_id
       - id
+    CancelacionInput:
+      type: object
+      properties:
+        motivo:
+          type: string
+      required:
+      - motivo
+    CitaConsultaOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        medico:
+          type: integer
+        estado:
+          $ref: '#/components/schemas/EstadoEnum'
+      required:
+      - fin
+      - id
+      - inicio
+      - medico
+    CitaOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        paciente:
+          type: integer
+        medico:
+          type: integer
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        duracion_minutos:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        motivo:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoEnum'
+      required:
+      - duracion_minutos
+      - fin
+      - id
+      - inicio
+      - medico
+      - motivo
+      - paciente
     ColaboradorInput:
       type: object
       properties:
@@ -701,6 +997,57 @@ components:
       - nombres
       - rol
       - usuario_id
+    DisponibilidadInput:
+      type: object
+      properties:
+        medico:
+          type: integer
+          minimum: 1
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        tipo:
+          $ref: '#/components/schemas/TipoEnum'
+      required:
+      - fin
+      - inicio
+      - medico
+      - tipo
+    DisponibilidadOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        medico:
+          type: integer
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        tipo:
+          $ref: '#/components/schemas/TipoEnum'
+      required:
+      - fin
+      - id
+      - inicio
+      - medico
+      - tipo
+    EstadoEnum:
+      enum:
+      - PENDIENTE
+      - ATENDIDA
+      - CANCELADA
+      type: string
+      description: |-
+        * `PENDIENTE` - Pendiente
+        * `ATENDIDA` - Atendida
+        * `CANCELADA` - Cancelada
     LoginInput:
       type: object
       properties:
@@ -866,6 +1213,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ColaboradorOutput'
+    PaginatedDisponibilidadOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisponibilidadOutput'
     PaginatedMedicoOutputList:
       type: object
       required:
@@ -981,6 +1351,17 @@ components:
         rol:
           type: string
           maxLength: 60
+    PatchedDisponibilidadUpdate:
+      type: object
+      properties:
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        tipo:
+          $ref: '#/components/schemas/TipoEnum'
     PatchedMedicoInput:
       type: object
       properties:
@@ -1098,6 +1479,40 @@ components:
       - identificacion
       - paciente_id
       - razon_social
+    ReprogramacionInput:
+      type: object
+      properties:
+        medico:
+          type: integer
+          minimum: 1
+        inicio:
+          type: string
+          format: date-time
+        motivo:
+          type: string
+      required:
+      - inicio
+      - medico
+      - motivo
+    ReservaInput:
+      type: object
+      properties:
+        paciente:
+          type: integer
+          minimum: 1
+        medico:
+          type: integer
+          minimum: 1
+        inicio:
+          type: string
+          format: date-time
+        motivo:
+          type: string
+      required:
+      - inicio
+      - medico
+      - motivo
+      - paciente
     RoleEnum:
       enum:
       - ADMIN
@@ -1118,6 +1533,14 @@ components:
       description: |-
         * `CEDULA` - Cédula
         * `PASAPORTE` - Pasaporte
+    TipoEnum:
+      enum:
+      - ATENCION
+      - BLOQUEO
+      type: string
+      description: |-
+        * `ATENCION` - Atención
+        * `BLOQUEO` - Bloqueo
     TokenOutput:
       type: object
       properties:

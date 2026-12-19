@@ -18,7 +18,7 @@ Responsable: José Vanegas. Este módulo gestiona los horarios de los médicos y
 - Una reserva debe quedar completamente dentro de un intervalo de atención del médico y no puede cruzar un bloqueo. El médico debe estar activo.
 - La duración se obtiene del parámetro general de `core` y se copia a la cita; un cambio posterior del parámetro no modifica la duración guardada.
 - PostgreSQL impide cruces entre citas no canceladas del mismo médico o paciente. Los intervalos usan el límite inicial incluido y el final excluido: una cita puede comenzar justo cuando termina otra.
-- Un bloqueo nuevo o modificado no puede cruzar una cita pendiente. Las reservas y los cambios de disponibilidad usan un bloqueo transaccional común del médico para coordinar operaciones simultáneas.
+- Un bloqueo nuevo o modificado no puede cruzar una cita pendiente. Al modificar o eliminar un intervalo de atención, no se puede dejar sin cobertura completa a una cita pendiente que dependía de él. Se admite otra disponibilidad de atención del mismo médico que cubra por completo la cita; varios intervalos parciales no se suman. Las reservas y los cambios de disponibilidad usan un bloqueo transaccional común del médico para coordinar operaciones simultáneas.
 - Los cambios de disponibilidad y las reservas generan eventos de auditoría dentro de la misma transacción que el cambio.
 
 ## Autenticación y permisos
@@ -44,7 +44,7 @@ Obtén el token mediante `POST /api/auth/login/`. En Swagger, disponible en `/ap
 | POST | `/api/agenda/citas/{id}/cancelar/` | Cancelar una cita pendiente con motivo. | `200` |
 | GET | `/api/v1/pacientes/{cedula}/citas` | Consultar citas por cédula autorizada. | `200` |
 
-Un intervalo inexistente en `PATCH` o `DELETE` devuelve `404`. Los datos inválidos, la falta de cobertura y los bloqueos incompatibles devuelven `400`. Una reserva que cruza una cita no cancelada por médico o paciente devuelve `409`.
+Un intervalo inexistente en `PATCH` o `DELETE` devuelve `404`. Los datos inválidos, la falta de cobertura, los cambios que dejarían citas pendientes sin atención y los bloqueos incompatibles devuelven `400`. Una reserva que cruza una cita no cancelada por médico o paciente devuelve `409`.
 
 ### Crear disponibilidad
 
@@ -101,7 +101,7 @@ python manage.py test
 python manage.py spectacular --file /tmp/agenda-openapi.yaml --validate --fail-on-warn
 ```
 
-La cuenta de PostgreSQL necesita permisos para instalar `btree_gist` y crear la base de pruebas. Las pruebas de agenda incluyen casos simultáneos sobre PostgreSQL; SQLite no verifica las restricciones de exclusión ni sustituye esas pruebas.
+Los resultados y límites de la última verificación están en [VERIFICACION_AGENDA.md](../docs/VERIFICACION_AGENDA.md). La cuenta de PostgreSQL necesita permisos para instalar `btree_gist` y crear la base de pruebas. Las pruebas de agenda incluyen casos simultáneos sobre PostgreSQL; SQLite no verifica las restricciones de exclusión ni sustituye esas pruebas.
 
 ### Verificación manual en Swagger
 
