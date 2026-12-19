@@ -3,6 +3,214 @@ info:
   title: Consultorio Grupo 01 — Alex Guaman
   version: 1.0.0
 paths:
+  /api/agenda/citas/:
+    post:
+      operationId: agenda_citas_create
+      tags:
+      - agenda
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservaInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReservaInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReservaInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CitaOutput'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          description: No response body
+        '403':
+          description: No response body
+        '409':
+          description: No response body
+  /api/agenda/citas/{id}/cancelar/:
+    post:
+      operationId: agenda_citas_cancelar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - agenda
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelacionInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CancelacionInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CancelacionInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CitaOutput'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          description: No response body
+        '403':
+          description: No response body
+        '404':
+          description: No response body
+  /api/agenda/citas/{id}/reprogramar/:
+    post:
+      operationId: agenda_citas_reprogramar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - agenda
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReprogramacionInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReprogramacionInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReprogramacionInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CitaOutput'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          description: No response body
+        '403':
+          description: No response body
+        '404':
+          description: No response body
+        '409':
+          description: No response body
+  /api/agenda/disponibilidades/:
+    get:
+      operationId: agenda_disponibilidades_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - agenda
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDisponibilidadOutputList'
+          description: ''
+    post:
+      operationId: agenda_disponibilidades_create
+      tags:
+      - agenda
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisponibilidadInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DisponibilidadInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DisponibilidadInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisponibilidadOutput'
+          description: ''
+  /api/agenda/disponibilidades/{id}/:
+    patch:
+      operationId: agenda_disponibilidades_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - agenda
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDisponibilidadUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDisponibilidadUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDisponibilidadUpdate'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisponibilidadOutput'
+          description: ''
+    delete:
+      operationId: agenda_disponibilidades_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - agenda
+      security:
+      - tokenAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/audit/:
     get:
       operationId: audit_list
@@ -74,6 +282,929 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TokenOutput'
+          description: ''
+  /api/caja/comprobantes/:
+    get:
+      operationId: caja_comprobantes_list
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: estado
+        schema:
+          enum:
+          - BORRADOR
+          - CONFIRMADO
+          - ANULADO
+          type: string
+          minLength: 1
+        description: |-
+          * `BORRADOR` - Borrador
+          * `CONFIRMADO` - Confirmado
+          * `ANULADO` - Anulado
+      - in: query
+        name: forma_pago
+        schema:
+          enum:
+          - EFECTIVO
+          - TRANSFERENCIA
+          - TARJETA
+          type: string
+          minLength: 1
+        description: |-
+          * `EFECTIVO` - Efectivo
+          * `TRANSFERENCIA` - Transferencia
+          * `TARJETA` - Tarjeta
+      - in: query
+        name: hasta
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: paciente_id
+        schema:
+          type: integer
+          minimum: 1
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedComprobanteOutputList'
+          description: ''
+    post:
+      operationId: caja_comprobantes_create
+      tags:
+      - caja
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComprobanteInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ComprobanteInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ComprobanteInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComprobanteOutput'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComprobanteOutput'
+          description: ''
+  /api/caja/comprobantes/{id}/:
+    get:
+      operationId: caja_comprobantes_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComprobanteOutput'
+          description: ''
+  /api/caja/comprobantes/{id}/confirmar/:
+    post:
+      operationId: caja_comprobantes_confirmar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComprobanteOutput'
+          description: ''
+  /api/caja/comprobantes/{id}/reverso/:
+    post:
+      operationId: caja_comprobantes_reverso_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - caja
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReversoInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReversoInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReversoInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComprobanteOutput'
+          description: ''
+  /api/caja/comprobantes/pdf/:
+    get:
+      operationId: caja_comprobantes_pdf_retrieve
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: estado
+        schema:
+          enum:
+          - BORRADOR
+          - CONFIRMADO
+          - ANULADO
+          type: string
+          minLength: 1
+        description: |-
+          * `BORRADOR` - Borrador
+          * `CONFIRMADO` - Confirmado
+          * `ANULADO` - Anulado
+      - in: query
+        name: forma_pago
+        schema:
+          enum:
+          - EFECTIVO
+          - TRANSFERENCIA
+          - TARJETA
+          type: string
+          minLength: 1
+        description: |-
+          * `EFECTIVO` - Efectivo
+          * `TRANSFERENCIA` - Transferencia
+          * `TARJETA` - Tarjeta
+      - in: query
+        name: hasta
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: paciente_id
+        schema:
+          type: integer
+          minimum: 1
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/caja/cuentas/:
+    get:
+      operationId: caja_cuentas_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCuentaOutputList'
+          description: ''
+    post:
+      operationId: caja_cuentas_create
+      tags:
+      - caja
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuentaInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CuentaInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CuentaInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuentaOutput'
+          description: ''
+  /api/caja/cuentas/{id}/:
+    get:
+      operationId: caja_cuentas_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuentaOutput'
+          description: ''
+    patch:
+      operationId: caja_cuentas_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - caja
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCuentaCambio'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCuentaCambio'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCuentaCambio'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuentaOutput'
+          description: ''
+  /api/caja/libro-diario/:
+    get:
+      operationId: caja_libro_diario_retrieve
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: hasta
+        schema:
+          type: string
+          format: date
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibroDiarioOutput'
+          description: ''
+  /api/caja/movimientos/:
+    get:
+      operationId: caja_movimientos_list
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: forma_pago
+        schema:
+          enum:
+          - EFECTIVO
+          - TRANSFERENCIA
+          - TARJETA
+          type: string
+          minLength: 1
+        description: |-
+          * `EFECTIVO` - Efectivo
+          * `TRANSFERENCIA` - Transferencia
+          * `TARJETA` - Tarjeta
+      - in: query
+        name: hasta
+        schema:
+          type: string
+          format: date
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMovimientoOutputList'
+          description: ''
+  /api/caja/reglas/:
+    get:
+      operationId: caja_reglas_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReglaOutputList'
+          description: ''
+    post:
+      operationId: caja_reglas_create
+      tags:
+      - caja
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReglaInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReglaInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReglaInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReglaOutput'
+          description: ''
+  /api/caja/reglas/{id}/:
+    patch:
+      operationId: caja_reglas_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - caja
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedReglaCambio'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedReglaCambio'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedReglaCambio'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReglaOutput'
+          description: ''
+  /api/caja/resumen/:
+    get:
+      operationId: caja_resumen_retrieve
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: forma_pago
+        schema:
+          enum:
+          - EFECTIVO
+          - TRANSFERENCIA
+          - TARJETA
+          type: string
+          minLength: 1
+        description: |-
+          * `EFECTIVO` - Efectivo
+          * `TRANSFERENCIA` - Transferencia
+          * `TARJETA` - Tarjeta
+      - in: query
+        name: hasta
+        schema:
+          type: string
+          format: date
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenOutput'
+          description: ''
+  /api/colaboradores/:
+    get:
+      operationId: colaboradores_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - colaboradores
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedColaboradorOutputList'
+          description: ''
+    post:
+      operationId: colaboradores_create
+      tags:
+      - colaboradores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ColaboradorInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ColaboradorInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ColaboradorInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColaboradorOutput'
+          description: ''
+  /api/colaboradores/{id}/:
+    get:
+      operationId: colaboradores_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - colaboradores
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColaboradorOutput'
+          description: ''
+    patch:
+      operationId: colaboradores_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - colaboradores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedColaboradorInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedColaboradorInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedColaboradorInput'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColaboradorOutput'
+          description: ''
+  /api/colaboradores/{id}/desactivar/:
+    post:
+      operationId: colaboradores_desactivar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - colaboradores
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColaboradorOutput'
+          description: ''
+  /api/medicos/:
+    get:
+      operationId: medicos_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - medicos
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMedicoOutputList'
+          description: ''
+    post:
+      operationId: medicos_create
+      tags:
+      - medicos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MedicoInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MedicoInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MedicoInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicoOutput'
+          description: ''
+  /api/medicos/{id}/:
+    get:
+      operationId: medicos_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - medicos
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicoOutput'
+          description: ''
+    patch:
+      operationId: medicos_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - medicos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMedicoInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMedicoInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMedicoInput'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicoOutput'
+          description: ''
+  /api/medicos/{id}/desactivar/:
+    post:
+      operationId: medicos_desactivar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - medicos
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicoOutput'
+          description: ''
+  /api/pacientes/:
+    get:
+      operationId: pacientes_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - pacientes
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPacienteOutputList'
+          description: ''
+    post:
+      operationId: pacientes_create
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PacienteInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PacienteInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PacienteInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PacienteOutput'
+          description: ''
+  /api/pacientes/{paciente_id}/receptores/:
+    get:
+      operationId: pacientes_receptores_list
+      parameters:
+      - in: path
+        name: paciente_id
+        schema:
+          type: integer
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - pacientes
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReceptorOutputList'
+          description: ''
+    post:
+      operationId: pacientes_receptores_create
+      parameters:
+      - in: path
+        name: paciente_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceptorInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReceptorInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReceptorInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceptorOutput'
+          description: ''
+  /api/pacientes/{paciente_id}/receptores/{id}/:
+    patch:
+      operationId: pacientes_receptores_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: paciente_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedReceptorInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedReceptorInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedReceptorInput'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceptorOutput'
+          description: ''
+  /api/pacientes/{id}/:
+    get:
+      operationId: pacientes_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - pacientes
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PacienteOutput'
+          description: ''
+    patch:
+      operationId: pacientes_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - pacientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPacienteInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPacienteInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPacienteInput'
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PacienteOutput'
           description: ''
   /api/parameters/:
     get:
@@ -210,8 +1341,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserOutput'
           description: ''
+  /api/v1/pacientes/{cedula}/citas:
+    get:
+      operationId: v1_pacientes_citas_list
+      parameters:
+      - in: path
+        name: cedula
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CitaConsultaOutput'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          description: No response body
+        '403':
+          description: No response body
 components:
   schemas:
+    AsientoOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        fecha:
+          type: string
+          format: date
+        glosa:
+          type: string
+        comprobante_id:
+          type: integer
+        tipo:
+          type: string
+        asiento_original_id:
+          type: integer
+          nullable: true
+        lineas:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineaOutput'
+      required:
+      - asiento_original_id
+      - comprobante_id
+      - fecha
+      - glosa
+      - id
+      - lineas
+      - tipo
     Audit:
       type: object
       properties:
@@ -238,6 +1426,351 @@ components:
       - entity
       - entity_id
       - id
+    CancelacionInput:
+      type: object
+      properties:
+        motivo:
+          type: string
+      required:
+      - motivo
+    CitaConsultaOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        medico:
+          type: integer
+        estado:
+          $ref: '#/components/schemas/EstadoEnum'
+      required:
+      - fin
+      - id
+      - inicio
+      - medico
+    CitaOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        paciente:
+          type: integer
+        medico:
+          type: integer
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        duracion_minutos:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        motivo:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoEnum'
+      required:
+      - duracion_minutos
+      - fin
+      - id
+      - inicio
+      - medico
+      - motivo
+      - paciente
+    ColaboradorInput:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+        documento:
+          type: string
+          maxLength: 20
+        nombres:
+          type: string
+          maxLength: 150
+        rol:
+          type: string
+          maxLength: 60
+      required:
+      - documento
+      - nombres
+      - rol
+    ColaboradorOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        usuario_id:
+          type: integer
+          nullable: true
+        documento:
+          type: string
+        nombres:
+          type: string
+        rol:
+          type: string
+        activo:
+          type: boolean
+      required:
+      - activo
+      - documento
+      - id
+      - nombres
+      - rol
+      - usuario_id
+    ComprobanteInput:
+      type: object
+      properties:
+        clave_idempotencia:
+          type: string
+          maxLength: 64
+        paciente_id:
+          type: integer
+          minimum: 1
+        receptor_id:
+          type: integer
+          minimum: 1
+        forma_pago:
+          $ref: '#/components/schemas/FormaPagoEnum'
+        detalles:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetalleInput'
+      required:
+      - clave_idempotencia
+      - detalles
+      - forma_pago
+      - paciente_id
+      - receptor_id
+    ComprobanteOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        numero:
+          type: string
+        paciente_id:
+          type: integer
+        paciente_nombres:
+          type: string
+        receptor_id:
+          type: integer
+        receptor_razon_social:
+          type: string
+        receptor_identificacion:
+          type: string
+        receptor_direccion:
+          type: string
+        forma_pago:
+          type: string
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        estado:
+          type: string
+        fecha:
+          type: string
+          format: date
+          nullable: true
+        motivo_anulacion:
+          type: string
+        detalles:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetalleOutput'
+          readOnly: true
+      required:
+      - detalles
+      - estado
+      - fecha
+      - forma_pago
+      - id
+      - motivo_anulacion
+      - numero
+      - paciente_id
+      - paciente_nombres
+      - receptor_direccion
+      - receptor_id
+      - receptor_identificacion
+      - receptor_razon_social
+      - total
+    CuentaInput:
+      type: object
+      properties:
+        codigo:
+          type: string
+          maxLength: 20
+          pattern: ^[0-9]+(\.[0-9]+)*$
+        nombre:
+          type: string
+          maxLength: 150
+        tipo:
+          $ref: '#/components/schemas/TipoCuentaContableEnum'
+      required:
+      - codigo
+      - nombre
+      - tipo
+    CuentaOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        nombre:
+          type: string
+        tipo:
+          type: string
+        activa:
+          type: boolean
+      required:
+      - activa
+      - codigo
+      - id
+      - nombre
+      - tipo
+    DetalleInput:
+      type: object
+      properties:
+        concepto:
+          type: string
+          maxLength: 30
+        descripcion:
+          type: string
+          maxLength: 200
+        valor:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+      required:
+      - concepto
+      - valor
+    DetalleOutput:
+      type: object
+      properties:
+        concepto:
+          type: string
+        descripcion:
+          type: string
+        valor:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - concepto
+      - descripcion
+      - valor
+    DisponibilidadInput:
+      type: object
+      properties:
+        medico:
+          type: integer
+          minimum: 1
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        tipo:
+          $ref: '#/components/schemas/TipoDisponibilidadEnum'
+      required:
+      - fin
+      - inicio
+      - medico
+      - tipo
+    DisponibilidadOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        medico:
+          type: integer
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        tipo:
+          $ref: '#/components/schemas/TipoDisponibilidadEnum'
+      required:
+      - fin
+      - id
+      - inicio
+      - medico
+      - tipo
+    EstadoEnum:
+      enum:
+      - PENDIENTE
+      - ATENDIDA
+      - CANCELADA
+      type: string
+      description: |-
+        * `PENDIENTE` - Pendiente
+        * `ATENDIDA` - Atendida
+        * `CANCELADA` - Cancelada
+    FormaPagoEnum:
+      enum:
+      - EFECTIVO
+      - TRANSFERENCIA
+      - TARJETA
+      type: string
+      description: |-
+        * `EFECTIVO` - Efectivo
+        * `TRANSFERENCIA` - Transferencia
+        * `TARJETA` - Tarjeta
+    LibroDiarioOutput:
+      type: object
+      properties:
+        total_debe:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        total_haber:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        asientos:
+          type: array
+          items:
+            $ref: '#/components/schemas/AsientoOutput'
+      required:
+      - asientos
+      - total_debe
+      - total_haber
+    LineaOutput:
+      type: object
+      properties:
+        cuenta_codigo:
+          type: string
+        cuenta_nombre:
+          type: string
+        debe:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        haber:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - cuenta_codigo
+      - cuenta_nombre
+      - debe
+      - haber
     LoginInput:
       type: object
       properties:
@@ -249,6 +1782,139 @@ components:
       required:
       - password
       - username
+    MedicoInput:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+        documento:
+          type: string
+          maxLength: 20
+        nombres:
+          type: string
+          maxLength: 150
+        rol:
+          type: string
+          default: Médico
+          maxLength: 60
+        especialidad:
+          type: string
+          maxLength: 100
+        identificador_profesional:
+          type: string
+          maxLength: 50
+      required:
+      - documento
+      - especialidad
+      - identificador_profesional
+      - nombres
+    MedicoOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        usuario_id:
+          type: integer
+          nullable: true
+        documento:
+          type: string
+        nombres:
+          type: string
+        rol:
+          type: string
+        activo:
+          type: boolean
+        especialidad:
+          type: string
+        identificador_profesional:
+          type: string
+      required:
+      - activo
+      - documento
+      - especialidad
+      - id
+      - identificador_profesional
+      - nombres
+      - rol
+      - usuario_id
+    MovimientoOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        comprobante_id:
+          type: integer
+        tipo:
+          type: string
+        forma_pago:
+          type: string
+        valor:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        fecha:
+          type: string
+          format: date
+      required:
+      - comprobante_id
+      - fecha
+      - forma_pago
+      - id
+      - tipo
+      - valor
+    PacienteInput:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+        tipo_documento:
+          $ref: '#/components/schemas/TipoDocumentoEnum'
+        numero_documento:
+          type: string
+          maxLength: 20
+        nombres:
+          type: string
+          maxLength: 150
+        fecha_nacimiento:
+          type: string
+          format: date
+        contacto:
+          type: string
+          maxLength: 150
+      required:
+      - fecha_nacimiento
+      - nombres
+      - numero_documento
+      - tipo_documento
+    PacienteOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        usuario_id:
+          type: integer
+          nullable: true
+        tipo_documento:
+          type: string
+        numero_documento:
+          type: string
+        nombres:
+          type: string
+        fecha_nacimiento:
+          type: string
+          format: date
+        contacto:
+          type: string
+      required:
+      - contacto
+      - fecha_nacimiento
+      - id
+      - nombres
+      - numero_documento
+      - tipo_documento
+      - usuario_id
     PaginatedAuditList:
       type: object
       required:
@@ -272,6 +1938,213 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Audit'
+    PaginatedColaboradorOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ColaboradorOutput'
+    PaginatedComprobanteOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComprobanteOutput'
+    PaginatedCuentaOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuentaOutput'
+    PaginatedDisponibilidadOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisponibilidadOutput'
+    PaginatedMedicoOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MedicoOutput'
+    PaginatedMovimientoOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MovimientoOutput'
+    PaginatedPacienteOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PacienteOutput'
+    PaginatedReceptorOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceptorOutput'
+    PaginatedReglaOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReglaOutput'
     PaginatedUserOutputList:
       type: object
       required:
@@ -303,6 +2176,109 @@ components:
           minimum: 1
       required:
       - duration_minutes
+    PatchedColaboradorInput:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+        documento:
+          type: string
+          maxLength: 20
+        nombres:
+          type: string
+          maxLength: 150
+        rol:
+          type: string
+          maxLength: 60
+    PatchedCuentaCambio:
+      type: object
+      properties:
+        nombre:
+          type: string
+          maxLength: 150
+        activa:
+          type: boolean
+    PatchedDisponibilidadUpdate:
+      type: object
+      properties:
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        tipo:
+          $ref: '#/components/schemas/TipoDisponibilidadEnum'
+    PatchedMedicoInput:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+        documento:
+          type: string
+          maxLength: 20
+        nombres:
+          type: string
+          maxLength: 150
+        rol:
+          type: string
+          default: Médico
+          maxLength: 60
+        especialidad:
+          type: string
+          maxLength: 100
+        identificador_profesional:
+          type: string
+          maxLength: 50
+    PatchedPacienteInput:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+        tipo_documento:
+          $ref: '#/components/schemas/TipoDocumentoEnum'
+        numero_documento:
+          type: string
+          maxLength: 20
+        nombres:
+          type: string
+          maxLength: 150
+        fecha_nacimiento:
+          type: string
+          format: date
+        contacto:
+          type: string
+          maxLength: 150
+    PatchedReceptorInput:
+      type: object
+      properties:
+        razon_social:
+          type: string
+          maxLength: 200
+        identificacion:
+          type: string
+          maxLength: 20
+        direccion:
+          type: string
+          maxLength: 255
+        contacto:
+          type: string
+          maxLength: 150
+    PatchedReglaCambio:
+      type: object
+      properties:
+        descripcion:
+          type: string
+          maxLength: 200
+        cuenta_debe_id:
+          type: integer
+        cuenta_haber_id:
+          type: integer
+        activa:
+          type: boolean
     PatchedUserInput:
       type: object
       properties:
@@ -323,6 +2299,158 @@ components:
           type: boolean
         role:
           $ref: '#/components/schemas/RoleEnum'
+    ReceptorInput:
+      type: object
+      properties:
+        razon_social:
+          type: string
+          maxLength: 200
+        identificacion:
+          type: string
+          maxLength: 20
+        direccion:
+          type: string
+          maxLength: 255
+        contacto:
+          type: string
+          maxLength: 150
+      required:
+      - identificacion
+      - razon_social
+    ReceptorOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        paciente_id:
+          type: integer
+        razon_social:
+          type: string
+        identificacion:
+          type: string
+        direccion:
+          type: string
+        contacto:
+          type: string
+      required:
+      - contacto
+      - direccion
+      - id
+      - identificacion
+      - paciente_id
+      - razon_social
+    ReglaInput:
+      type: object
+      properties:
+        concepto:
+          type: string
+          maxLength: 30
+        forma_pago:
+          $ref: '#/components/schemas/FormaPagoEnum'
+        descripcion:
+          type: string
+          maxLength: 200
+        cuenta_debe_id:
+          type: integer
+        cuenta_haber_id:
+          type: integer
+      required:
+      - concepto
+      - cuenta_debe_id
+      - cuenta_haber_id
+      - descripcion
+      - forma_pago
+    ReglaOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        concepto:
+          type: string
+        forma_pago:
+          type: string
+        descripcion:
+          type: string
+        cuenta_debe_id:
+          type: integer
+        cuenta_haber_id:
+          type: integer
+        activa:
+          type: boolean
+      required:
+      - activa
+      - concepto
+      - cuenta_debe_id
+      - cuenta_haber_id
+      - descripcion
+      - forma_pago
+      - id
+    ReprogramacionInput:
+      type: object
+      properties:
+        medico:
+          type: integer
+          minimum: 1
+        inicio:
+          type: string
+          format: date-time
+        motivo:
+          type: string
+      required:
+      - inicio
+      - medico
+      - motivo
+    ReservaInput:
+      type: object
+      properties:
+        paciente:
+          type: integer
+          minimum: 1
+        medico:
+          type: integer
+          minimum: 1
+        inicio:
+          type: string
+          format: date-time
+        motivo:
+          type: string
+      required:
+      - inicio
+      - medico
+      - motivo
+      - paciente
+    ResumenOutput:
+      type: object
+      properties:
+        ingresos:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        reversos:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        neto:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        por_forma_pago:
+          type: array
+          items:
+            $ref: '#/components/schemas/TotalFormaPago'
+      required:
+      - ingresos
+      - neto
+      - por_forma_pago
+      - reversos
+    ReversoInput:
+      type: object
+      properties:
+        motivo:
+          type: string
+          maxLength: 255
+      required:
+      - motivo
     RoleEnum:
       enum:
       - ADMIN
@@ -335,6 +2463,36 @@ components:
         * `RECEPTION` - Recepción
         * `DOCTOR` - Médico
         * `CASHIER` - Caja
+    TipoCuentaContableEnum:
+      enum:
+      - ACTIVO
+      - PASIVO
+      - PATRIMONIO
+      - INGRESO
+      - GASTO
+      type: string
+      description: |-
+        * `ACTIVO` - Activo
+        * `PASIVO` - Pasivo
+        * `PATRIMONIO` - Patrimonio
+        * `INGRESO` - Ingreso
+        * `GASTO` - Gasto
+    TipoDisponibilidadEnum:
+      enum:
+      - ATENCION
+      - BLOQUEO
+      type: string
+      description: |-
+        * `ATENCION` - Atención
+        * `BLOQUEO` - Bloqueo
+    TipoDocumentoEnum:
+      enum:
+      - CEDULA
+      - PASAPORTE
+      type: string
+      description: |-
+        * `CEDULA` - Cédula
+        * `PASAPORTE` - Pasaporte
     TokenOutput:
       type: object
       properties:
@@ -342,6 +2500,28 @@ components:
           type: string
       required:
       - token
+    TotalFormaPago:
+      type: object
+      properties:
+        forma_pago:
+          type: string
+        ingresos:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        reversos:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        neto:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - forma_pago
+      - ingresos
+      - neto
+      - reversos
     UserInput:
       type: object
       properties:

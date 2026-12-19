@@ -1,0 +1,112 @@
+Creating test database for alias 'default' ('test_consultorio')...
+Found 75 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: drf_spectacular, rest_framework
+  Apply all migrations: auth, authtoken, caja, contenttypes, core, registros
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying authtoken.0001_initial... OK
+  Applying authtoken.0002_auto_20160226_1747... OK
+  Applying authtoken.0003_tokenproxy... OK
+  Applying authtoken.0004_alter_tokenproxy_options... OK
+  Applying registros.0001_initial... OK
+  Applying caja.0001_initial... OK
+  Applying core.0001_initial...test_base_impide_segundo_ingreso (caja.tests.ComprobanteTests.test_base_impide_segundo_ingreso) ... ok
+test_conserva_datos_del_receptor_al_emitir (caja.tests.ComprobanteTests.test_conserva_datos_del_receptor_al_emitir) ... ok
+test_ejemplo_20_mas_15_genera_asiento_cuadrado (caja.tests.ComprobanteTests.test_ejemplo_20_mas_15_genera_asiento_cuadrado) ... ok
+test_falla_de_auditoria_revierte_la_confirmacion (caja.tests.ComprobanteTests.test_falla_de_auditoria_revierte_la_confirmacion) ... ok
+test_misma_clave_no_duplica_el_pago (caja.tests.ComprobanteTests.test_misma_clave_no_duplica_el_pago) ... ok
+test_receptor_debe_ser_del_paciente (caja.tests.ComprobanteTests.test_receptor_debe_ser_del_paciente) ... ok
+test_regla_o_cuenta_inactiva_impide_confirmar (caja.tests.ComprobanteTests.test_regla_o_cuenta_inactiva_impide_confirmar) ... ok
+test_repetir_confirmacion_no_duplica (caja.tests.ComprobanteTests.test_repetir_confirmacion_no_duplica) ... ok
+test_sin_regla_no_quedan_filas_parciales (caja.tests.ComprobanteTests.test_sin_regla_no_quedan_filas_parciales) ... ok
+test_valores_invalidos (caja.tests.ComprobanteTests.test_valores_invalidos) ... ok
+test_admin_crea_cuenta_y_regla_con_auditoria (caja.tests.CuentaReglaTests.test_admin_crea_cuenta_y_regla_con_auditoria) ... ok
+test_codigo_y_regla_duplicados (caja.tests.CuentaReglaTests.test_codigo_y_regla_duplicados) ... ok
+test_haber_debe_ser_de_ingreso (caja.tests.CuentaReglaTests.test_haber_debe_ser_de_ingreso) ... ok
+test_regla_con_cuentas_iguales_o_inactivas (caja.tests.CuentaReglaTests.test_regla_con_cuentas_iguales_o_inactivas) ... ok
+test_seed_es_repetible (caja.tests.CuentaReglaTests.test_seed_es_repetible) ... ok
+test_caja_no_modifica_cuentas_ni_reglas (caja.tests.PermisoTests.test_caja_no_modifica_cuentas_ni_reglas) ... ok
+test_otros_perfiles_403 (caja.tests.PermisoTests.test_otros_perfiles_403) ... ok
+test_sin_sesion_401 (caja.tests.PermisoTests.test_sin_sesion_401) ... ok
+test_filtros_de_listas (caja.tests.ReporteTests.test_filtros_de_listas) ... ok
+test_libro_diario_rango_inclusivo_y_cuadrado (caja.tests.ReporteTests.test_libro_diario_rango_inclusivo_y_cuadrado) ... ok
+test_pdf_acepta_la_cabecera_que_envia_swagger (caja.tests.ReporteTests.test_pdf_acepta_la_cabecera_que_envia_swagger) ... ok
+test_pdf_respeta_filtros (caja.tests.ReporteTests.test_pdf_respeta_filtros) ... ok
+test_pdf_sin_resultados_y_con_texto_especial (caja.tests.ReporteTests.test_pdf_sin_resultados_y_con_texto_especial) ... ok
+test_resumen_incluye_reversos (caja.tests.ReporteTests.test_resumen_incluye_reversos) ... ok
+test_total_neto_excluye_anulados_y_borradores (caja.tests.ReporteTests.test_total_neto_excluye_anulados_y_borradores) ... ok
+test_falla_de_auditoria_revierte_el_reverso (caja.tests.ReversoTests.test_falla_de_auditoria_revierte_el_reverso) ... ok
+test_reverso_conserva_el_original_y_es_unico (caja.tests.ReversoTests.test_reverso_conserva_el_original_y_es_unico) ... ok
+test_reverso_exige_motivo_y_confirmacion (caja.tests.ReversoTests.test_reverso_exige_motivo_y_confirmacion) ... ok
+test_reverso_usa_las_cuentas_del_original (caja.tests.ReversoTests.test_reverso_usa_las_cuentas_del_original) ... ok
+test_audit_read_only_and_filters (core.tests.SecurityTests.test_audit_read_only_and_filters) ... ok
+test_authentication_and_roles (core.tests.SecurityTests.test_authentication_and_roles) ... ok
+test_deactivation_revokes_token (core.tests.SecurityTests.test_deactivation_revokes_token) ... ok
+test_inactive_login (core.tests.SecurityTests.test_inactive_login) ... ok
+test_invalid_audit_filter (core.tests.SecurityTests.test_invalid_audit_filter) ... ok
+test_operator_cannot_modify_sensitive_resources (core.tests.SecurityTests.test_operator_cannot_modify_sensitive_resources) ... ok
+test_parameter_database_constraint (core.tests.SecurityTests.test_parameter_database_constraint) ... ok
+test_parameter_validation_and_history (core.tests.SecurityTests.test_parameter_validation_and_history) ... ok
+test_password_change_revokes_token (core.tests.SecurityTests.test_password_change_revokes_token) ... ok
+test_schema_and_swagger (core.tests.SecurityTests.test_schema_and_swagger) ... ok
+test_unknown_user (core.tests.SecurityTests.test_unknown_user) ... ok
+test_user_creation_and_audit (core.tests.SecurityTests.test_user_creation_and_audit) ... ok
+test_user_transaction_rolls_back_on_audit_failure (core.tests.SecurityTests.test_user_transaction_rolls_back_on_audit_failure) ... ok
+test_weak_password_is_rejected (core.tests.SecurityTests.test_weak_password_is_rejected) ... ok
+test_activo_e_id_se_ignoran (registros.tests.ColaboradorMedicoTests.test_activo_e_id_se_ignoran) ... ok
+test_desactivar_colaborador (registros.tests.ColaboradorMedicoTests.test_desactivar_colaborador) ... ok
+test_desactivar_medico (registros.tests.ColaboradorMedicoTests.test_desactivar_medico) ... ok
+test_duplicados (registros.tests.ColaboradorMedicoTests.test_duplicados) ... ok
+test_medico_activo_contrato (registros.tests.ColaboradorMedicoTests.test_medico_activo_contrato) ... ok
+test_medico_por_ruta_de_colaboradores (registros.tests.ColaboradorMedicoTests.test_medico_por_ruta_de_colaboradores) ... ok
+test_medico_sin_rol (registros.tests.ColaboradorMedicoTests.test_medico_sin_rol) ... ok
+test_rollback_si_falla_auditoria (registros.tests.IntegridadTests.test_rollback_si_falla_auditoria) ... ok
+test_cedula_invalida (registros.tests.PacienteTests.test_cedula_invalida) ... ok
+test_correccion_auditada (registros.tests.PacienteTests.test_correccion_auditada) ... ok
+test_crear_conserva_ceros (registros.tests.PacienteTests.test_crear_conserva_ceros) ... ok
+test_documento_duplicado_mismo_tipo (registros.tests.PacienteTests.test_documento_duplicado_mismo_tipo) ... ok
+test_fecha_nacimiento_futura (registros.tests.PacienteTests.test_fecha_nacimiento_futura) ... ok
+test_nombres_vacios (registros.tests.PacienteTests.test_nombres_vacios) ... ok
+test_paciente_inexistente_404 (registros.tests.PacienteTests.test_paciente_inexistente_404) ... ok
+test_patch_sin_cambios_no_audita (registros.tests.PacienteTests.test_patch_sin_cambios_no_audita) ... ok
+test_patch_tipo_y_numero_juntos (registros.tests.PacienteTests.test_patch_tipo_y_numero_juntos) ... ok
+test_caja_solo_lee_pacientes_y_receptores (registros.tests.PermisoTests.test_caja_solo_lee_pacientes_y_receptores) ... ok
+test_doctor_lee_pacientes (registros.tests.PermisoTests.test_doctor_lee_pacientes) ... ok
+test_recepcion_no_crea_medicos (registros.tests.PermisoTests.test_recepcion_no_crea_medicos) ... ok
+test_sin_token_401 (registros.tests.PermisoTests.test_sin_token_401) ... ok
+test_usuario_id_solo_admin (registros.tests.PermisoTests.test_usuario_id_solo_admin) ... ok
+test_usuario_ya_vinculado (registros.tests.PermisoTests.test_usuario_ya_vinculado) ... ok
+test_corregir_receptor (registros.tests.ReceptorTests.test_corregir_receptor) ... ok
+test_crear_no_modifica_paciente (registros.tests.ReceptorTests.test_crear_no_modifica_paciente) ... ok
+test_paciente_en_cuerpo_se_ignora (registros.tests.ReceptorTests.test_paciente_en_cuerpo_se_ignora) ... ok
+test_paciente_inexistente (registros.tests.ReceptorTests.test_paciente_inexistente) ... ok
+test_receptor_de_otro_paciente (registros.tests.ReceptorTests.test_receptor_de_otro_paciente) ... ok
+test_receptor_duplicado_mismo_paciente (registros.tests.ReceptorTests.test_receptor_duplicado_mismo_paciente) ... ok
+test_dos_confirmaciones_simultaneas (caja.tests.ConcurrenciaTests.test_dos_confirmaciones_simultaneas) ... ok
+test_dos_creaciones_simultaneas_con_la_misma_clave (caja.tests.ConcurrenciaTests.test_dos_creaciones_simultaneas_con_la_misma_clave) ... ok
+test_dos_reversos_simultaneos (caja.tests.ConcurrenciaTests.test_dos_reversos_simultaneos) ... ok
+
+----------------------------------------------------------------------
+Ran 75 tests in 103.322s
+
+OK
+Destroying test database for alias 'default' ('test_consultorio')...
+ OK
+System check identified no issues (0 silenced).

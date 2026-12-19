@@ -1,7 +1,127 @@
 # Módulo registros
 
-Responsable propuesto Miguel Vanegas. Tareas #3 y #10 del repositorio.
+Responsable: Miguel Vanegas. Issue [#3](https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas/issues/3) (G01-03).
+Relacionada y **pendiente**: issue #10 (verificación integrada); este módulo no la da por hecha.
 
-Pacientes, receptores, médicos y verificación integrada.
+Pacientes, receptores (facturación a terceros), colaboradores y médicos. Sigue la misma arquitectura en capas que `core`:
+`views.py` (valida con serializers, aplica permisos y llama servicios) → `services.py` (reglas, transacción y auditoría) → `repositories.py` (consultas del ORM).
 
-Carpeta preparada para incorporar el código del responsable. Seguir [la guía de colaboración](../../docs/CONTRIBUIR.md) y [los contratos de integración](../../docs/INSTALACION.md). La app aún no está registrada en Django. Crear sus archivos, migraciones y pruebas al implementar.
+## Requisitos cubiertos
+
+| Requisito | Qué se implementa | Dónde | Pruebas |
+|---|---|---|---|
+| RF04 Registro del paciente | Documento único por tipo, cédula válida, fecha de nacimiento no futura, corrección auditada | `models.Paciente`, `services.guardar_paciente`, `validadores.cedula_valida` | `PacienteTests` |
+| RF05 Facturación a terceros | Receptor ligado a un paciente sin modificar su identidad clínica | `models.Receptor`, `services.guardar_receptor` | `ReceptorTests` |
+| RF06 Médicos y colaboradores | Alta, corrección y desactivación sin borrado físico; médico inactivo no recibe citas y sigue consultable | `models.Colaborador`, `models.Medico`, `services.medico_activo` | `ColaboradorMedicoTests` |
+| RNF01 Control de acceso | Sesión y perfil verificados en servidor: 401 sin token, 403 sin permiso | `views.AccesoPacientes`, `views.AccesoColaboradores` | `PermisoTests` |
+| RNF07 Integridad | Escritura y auditoría en la misma transacción; si la auditoría falla, no se guarda nada | `services._guardar` (`@transaction.atomic`) | `IntegridadTests` |
+
+## Modelos y restricciones
+
+Basados en la SDD (Figura 3 y Figura 7). Las longitudes no están fijadas en la SRS ni en la SDD: son una propuesta del módulo.
+
+**Paciente**
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | BigAutoField | Identificador interno |
+| `usuario` | OneToOne → User, opcional | `SET_NULL`; para que el paciente vea solo su identidad (RF11) |
+| `tipo_documento` | CharField(16) | `CEDULA` o `PASAPORTE` |
+| `numero_documento` | CharField(20) | Texto: conserva ceros iniciales (SRS 8.1) |
+| `nombres` | CharField(150) | |
+| `fecha_nacimiento` | DateField | No futura (validado en el servicio) |
+| `contacto` | CharField(150) | Opcional en la API |
+
+**Receptor**: `paciente` FK → Paciente (`PROTECT`), `razon_social` (200), `identificacion` (20), `direccion` (255), `contacto` (150). Un receptor pertenece a un solo paciente (supuesto S4).
+
+**Colaborador**: `usuario` OneToOne → User opcional (`SET_NULL`), `documento` (20, único), `nombres` (150), `rol` (60, texto libre, distinto de `Profile.role`), `activo` (bool, por defecto `True`).
+
+**Medico(Colaborador)**: herencia multitabla; `colaborador_ptr` es a la vez PK y FK hacia Colaborador (el `colaborador_id PK,FK` del ERD). Agrega `especialidad` (100) e `identificador_profesional` (50, único).
+
+Restricciones en PostgreSQL (nombres reales, usados en `services.UNICOS` para devolver el error en el campo correcto):
+
+| Tabla | Restricción | Tipo |
+|---|---|---|
+| `registros_paciente` | `paciente_documento_unico` (tipo_documento, numero_documento) | UNIQUE |
+| `registros_paciente` | `registros_paciente_usuario_id_key` | UNIQUE |
+| `registros_receptor` | `receptor_paciente_identificacion_unico` (paciente, identificacion) | UNIQUE |
+| `registros_colaborador` | `registros_colaborador_documento_key` | UNIQUE |
+| `registros_colaborador` | `registros_colaborador_usuario_id_key` | UNIQUE |
+| `registros_medico` | `registros_medico_identificador_profesional_key` | UNIQUE |
+| todas | `<modelo>_<campo>_no_vacio` en `paciente.numero_documento`, `paciente.nombres`, `receptor.razon_social`, `receptor.identificacion`, `colaborador.documento`, `colaborador.nombres`, `colaborador.rol`, `medico.especialidad`, `medico.identificador_profesional` | CHECK (≠ '') |
+
+Los nombres `*_key` los asigna PostgreSQL a los campos con `unique=True`; si se renombra uno de esos campos, hay que actualizar `UNICOS`.
+
+## Endpoints
+
+Todos requieren `Authorization: Token <token>`. Sin token: **401**. Con token pero sin el rol: **403**.
+
+| Método y ruta | Roles | Respuestas |
+|---|---|---|
+| `GET /api/pacientes/` | ADMIN, RECEPTION, DOCTOR, CASHIER | 200 (paginado) |
+| `POST /api/pacientes/` | ADMIN, RECEPTION | 201 · 400 |
+| `GET /api/pacientes/{id}/` | ADMIN, RECEPTION, DOCTOR, CASHIER | 200 · 404 |
+| `PATCH /api/pacientes/{id}/` | ADMIN, RECEPTION | 200 · 400 · 404 |
+| `GET /api/pacientes/{paciente_id}/receptores/` | ADMIN, RECEPTION, DOCTOR, CASHIER | 200 (paginado) · 404 |
+| `POST /api/pacientes/{paciente_id}/receptores/` | ADMIN, RECEPTION | 201 · 400 · 404 |
+| `PATCH /api/pacientes/{paciente_id}/receptores/{id}/` | ADMIN, RECEPTION | 200 · 400 · 404 (también si el receptor es de otro paciente) |
+| `GET /api/colaboradores/` | ADMIN, RECEPTION | 200 (paginado; incluye médicos) |
+| `POST /api/colaboradores/` | ADMIN | 201 · 400 |
+| `GET /api/colaboradores/{id}/` | ADMIN, RECEPTION | 200 · 404 |
+| `PATCH /api/colaboradores/{id}/` | ADMIN | 200 · 400 (también si es médico) · 404 |
+| `POST /api/colaboradores/{id}/desactivar/` | ADMIN | 200 · 400 (si es médico) · 404 |
+| `GET /api/medicos/` | ADMIN, RECEPTION | 200 (paginado) |
+| `POST /api/medicos/` | ADMIN | 201 · 400 |
+| `GET /api/medicos/{id}/` | ADMIN, RECEPTION | 200 · 404 (un médico inactivo sigue consultable) |
+| `PATCH /api/medicos/{id}/` | ADMIN | 200 · 400 · 404 |
+| `POST /api/medicos/{id}/desactivar/` | ADMIN | 200 · 404 |
+
+CASHIER solo puede leer pacientes y receptores, para emitir comprobantes (RF17); no puede escribir en ellos ni ver colaboradores o médicos. Enviar `usuario_id` sin ser ADMIN devuelve **403**, aunque el rol pueda escribir en esa ruta.
+Errores: validación como `{campo: [mensajes]}`; errores generales como `{"detail": "..."}`.
+
+## Contrato para otros módulos
+
+```python
+from registros.models import Paciente, Receptor, Colaborador, Medico
+from registros.services import medico_activo
+from registros.validadores import cedula_valida
+```
+
+- **`medico_activo(medico_id)`** (para Agenda): devuelve el `Medico` si existe y está activo. Si no existe o está inactivo lanza `rest_framework.exceptions.ValidationError({'medico': ...})`, que DRF responde como 400. Bloquea la fila del médico (`select_for_update`): llamarla **dentro** de la transacción de la reserva para que nadie lo desactive mientras se guarda la cita.
+- **`cedula_valida(numero) -> bool`** (para el 400 de RF11): función pura, sin base de datos ni Django. Nunca lanza excepciones: devuelve `False` para cualquier valor que no sea una cédula válida (incluido un valor que no sea texto).
+- Una cita debe apuntar a `Medico` (no a `Colaborador`) para que nunca quede asignada a un colaborador no médico.
+
+## Decisiones de diseño
+
+- **`tipo_documento` sin RUC**: solo `CEDULA` y `PASAPORTE`. El RUC es de facturación y va en `Receptor.identificacion`; así una persona no queda registrada dos veces (cédula y cédula+001).
+- **Cédula con módulo 10**: 10 dígitos, provincia 01–24, tercer dígito menor que 6 y dígito verificador. En un PATCH, `tipo_documento` y `numero_documento` se envían juntos. Pasaporte: solo no vacío y máximo 20 caracteres.
+- **`usuario_id` solo ADMIN**: opcional; `null` desvincula. Id inexistente → 400; usuario ya vinculado → 400 con la clave `usuario_id`.
+- **Desactivar por `POST .../desactivar/`**: no hay borrado físico (RF06). Se audita como `COLABORADOR_DESACTIVADO` o `MEDICO_DESACTIVADO` para poder filtrarlo en la bitácora (RF24).
+- **Médicos solo por sus rutas**: `/api/colaboradores/{id}/` rechaza editar o desactivar un médico (400), para que siempre se audite como `MEDICO_*` y pase por sus validaciones.
+- **`rol` por defecto `'Médico'`** al crear un médico, si no se envía.
+- **Entrada restringida**: los serializers de entrada nunca aceptan `id`; `activo` no se acepta (para eso existe desactivar) y `paciente` en un receptor viene de la URL.
+- **Auditoría** (`core.repositories.audit`, dentro de la transacción): `*_CREADO` guarda `{'campos': [...]}` sin valores, para no duplicar datos personales; `*_ACTUALIZADO` y `*_DESACTIVADO` guardan `{'cambios': {campo: {'anterior', 'nuevo'}}}`. Si no hay cambios reales, no se escribe ni se audita.
+- **Diferencias con la SDD**: el ERD llama `id_profesional` al campo que aquí es `identificador_profesional`; se usa snake_case del ERD en lugar del camelCase de la Figura 3.
+
+## Pruebas
+
+Desde `backend/`:
+
+```powershell
+.venv/Scripts/python.exe manage.py test registros
+```
+
+```powershell
+.venv/Scripts/python.exe manage.py test
+```
+
+Resultado: **29 pruebas de registros** (9 de RF04, 6 de RF05, 7 de RF06, 6 de permisos y 1 de integridad) y **43 en total** con las 14 de `core`, todas correctas.
+Solo datos ficticios: `0102030400` es una cédula válida (conserva el cero inicial) y `0102030405` es un ejemplo inválido por dígito verificador.
+
+## Pendientes para el grupo
+
+- **Prefijo de rutas**: el módulo usa `/api/` como `core`; la SRS propone `/api/v1/`. Falta acordarlo para todos los módulos.
+- **`LANGUAGE_CODE`**: `config/settings.py` no lo define, así que los mensajes propios de DRF (por ejemplo "This field may not be blank.") salen en inglés. Agregar `LANGUAGE_CODE='es'` es un cambio de `settings.py` que debe decidir el grupo.
+- **Finales de línea**: varios archivos ya subidos (core, config, docs, README, `.github`, scripts) están guardados con CRLF en el repositorio, pero `.gitattributes` exige LF en `.py`, `.md` y `.yml`. Al clonar en Windows, git muestra unos 25 archivos como modificados sin haberlos tocado. Se resolvió solo en una copia local con `.git/info/attributes` (`* -text`). La solución definitiva es que **una sola persona** ejecute `git add --renormalize .` y suba ese commit antes de unir los módulos.
+- **`docs/openapi.yaml` es generado**: cada módulo lo regenera, así que habrá conflictos al unir ramas. Quien haga el último merge debe regenerarlo una vez más con `manage.py spectacular --file docs/openapi.yaml --validate --fail-on-warn`.
+- **Issue #10** (verificación integrada): pendiente.
