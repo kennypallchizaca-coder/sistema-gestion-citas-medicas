@@ -50,7 +50,7 @@ Este informe usa un formato propio porque la plantilla oficial no estaba en el r
 
 ## Evidencia de las pruebas
 
-Capturas tomadas por el estudiante en su equipo al probar el módulo. Se ocultaron la cédula y la fecha de nacimiento.
+Capturas tomadas por el estudiante al probar el módulo en su equipo y revisar el resultado en GitHub. Se ocultaron la cédula y la fecha de nacimiento.
 
 ![Validación de la cuenta de ingreso incorporada en services.py (código propuesto por la IA).](../../docs/evidencias_caja/01_validacion_cuenta_ingreso.png)
 
@@ -107,3 +107,7 @@ Resumen: ingresos 60.50, reversos 35.00 y neto 25.50.
 ![PDF de comprobantes descargado después de la corrección.](../../docs/evidencias_caja/14_pdf_comprobantes.png)
 
 PDF de comprobantes descargado después de la corrección.
+
+![Pruebas automáticas y validación de OpenAPI correctas en GitHub Actions.](../../docs/evidencias_caja/15_github_actions.png)
+
+Pruebas automáticas y validación de OpenAPI correctas en GitHub Actions.

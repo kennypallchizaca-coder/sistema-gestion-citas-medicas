@@ -80,8 +80,9 @@ evidencias=[
     ('12_pdf_error_406','Fallo detectado al descargar el PDF, antes de la corrección: 406.'),
     ('13_resumen_neto','Resumen: ingresos 60.50, reversos 35.00 y neto 25.50.'),
     ('14_pdf_comprobantes','PDF de comprobantes descargado después de la corrección.'),
+    ('15_github_actions','Pruebas automáticas y validación de OpenAPI correctas en GitHub Actions.'),
 ]
-nota='Capturas tomadas por el estudiante en su equipo al probar el módulo. Se ocultaron la cédula y la fecha de nacimiento.'
+nota='Capturas tomadas por el estudiante al probar el módulo en su equipo y revisar el resultado en GitHub. Se ocultaron la cédula y la fecha de nacimiento.'
 carpeta=root/'docs/evidencias_caja'
 enlaces='\n\n'.join(f'![{pie}](../../docs/evidencias_caja/{nombre}.png)\n\n{pie}' for nombre,pie in evidencias)
 (root/'backend/docs/ENTREGA_DANIEL.md').write_text(f'{content}\n## Evidencia de las pruebas\n\n{nota}\n\n{enlaces}\n',encoding='utf-8',newline='\n')
