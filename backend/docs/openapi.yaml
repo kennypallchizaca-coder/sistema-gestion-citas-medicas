@@ -75,6 +75,79 @@ paths:
               schema:
                 $ref: '#/components/schemas/TokenOutput'
           description: ''
+  /api/clinica/certificates/:
+    get:
+      operationId: clinica_certificates_list
+      parameters:
+      - in: query
+        name: consultation_id
+        schema:
+          type: integer
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CertificateOutput'
+          description: ''
+  /api/clinica/certificates/{id}/:
+    get:
+      operationId: clinica_certificates_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateOutput'
+          description: ''
+  /api/clinica/certificates/{id}/annul/:
+    post:
+      operationId: clinica_certificates_annul_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CertificateAnnulInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CertificateAnnulInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CertificateAnnulInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateOutput'
+          description: ''
   /api/clinica/consultations/:
     post:
       operationId: clinica_consultations_create
@@ -182,6 +255,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AmendmentOutput'
+          description: ''
+  /api/clinica/consultations/{id}/certificates/:
+    post:
+      operationId: clinica_consultations_certificates_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CertificateCreateInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CertificateCreateInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CertificateCreateInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateOutput'
           description: ''
   /api/clinica/consultations/{id}/close/:
     post:
@@ -598,6 +703,80 @@ components:
       - entity
       - entity_id
       - id
+    CertificateAnnulInput:
+      type: object
+      properties:
+        reason:
+          type: string
+      required:
+      - reason
+    CertificateCreateInput:
+      type: object
+      properties:
+        description:
+          type: string
+        rest_start_date:
+          type: string
+          format: date
+        rest_end_date:
+          type: string
+          format: date
+      required:
+      - description
+      - rest_end_date
+      - rest_start_date
+    CertificateOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        consultation_id:
+          type: integer
+        doctor_id:
+          type: integer
+        patient_id:
+          type: integer
+        description:
+          type: string
+        rest_start_date:
+          type: string
+          format: date
+        rest_end_date:
+          type: string
+          format: date
+        issued_by_id:
+          type: integer
+        issued_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+        annulled_by_id:
+          type: integer
+          nullable: true
+        annulled_at:
+          type: string
+          format: date-time
+          nullable: true
+        annulment_reason:
+          type: string
+      required:
+      - annulled_at
+      - annulled_by_id
+      - annulment_reason
+      - code
+      - consultation_id
+      - description
+      - doctor_id
+      - id
+      - issued_at
+      - issued_by_id
+      - patient_id
+      - rest_end_date
+      - rest_start_date
+      - status
     ConsultationCloseInput:
       type: object
       properties:

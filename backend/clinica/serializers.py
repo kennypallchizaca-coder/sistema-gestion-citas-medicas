@@ -98,3 +98,30 @@ class MedicalOrderOutput(serializers.Serializer):
     studies = serializers.CharField()
     indications = serializers.CharField()
     created_at = serializers.DateTimeField()
+
+
+class CertificateCreateInput(serializers.Serializer):
+    description = serializers.CharField()
+    rest_start_date = serializers.DateField()
+    rest_end_date = serializers.DateField()
+
+
+class CertificateAnnulInput(serializers.Serializer):
+    reason = serializers.CharField()
+
+
+class CertificateOutput(serializers.Serializer):
+    id = serializers.IntegerField()
+    code = serializers.CharField()
+    consultation_id = serializers.IntegerField()
+    doctor_id = serializers.IntegerField(source='consultation.doctor_id')
+    patient_id = serializers.IntegerField(source='consultation.patient_id')
+    description = serializers.CharField()
+    rest_start_date = serializers.DateField()
+    rest_end_date = serializers.DateField()
+    issued_by_id = serializers.IntegerField()
+    issued_at = serializers.DateTimeField()
+    status = serializers.CharField()
+    annulled_by_id = serializers.IntegerField(allow_null=True)
+    annulled_at = serializers.DateTimeField(allow_null=True)
+    annulment_reason = serializers.CharField()

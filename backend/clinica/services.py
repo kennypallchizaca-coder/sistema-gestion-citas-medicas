@@ -4,7 +4,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from core import repositories as core_repo
 from . import integrations, repositories as repo
-from .models import Consultation, MedicalOrder, Prescription
+from .models import Certificate, Consultation, MedicalOrder, Prescription
 
 
 class Conflict(APIException):
@@ -325,3 +325,102 @@ def list_medical_orders(actor, consultation_id=None):
     if role == 'ADMIN':
         return repo.all_medical_orders()
     return repo.doctor_medical_orders(actor.pk)
+
+
+@transaction.atomic
+def create_certificate(actor, consultation_pk, description, rest_start_date, rest_end_date):
+    _require_doctor(actor)
+    description = (description or '').strip()
+    errors = {}
+    if not description:
+        errors['description'] = ['Este campo no puede estar vacío.']
+    if rest_end_date is not None and rest_start_date is not None and rest_end_date <= rest_start_date:
+        errors['rest_end_date'] = ['La fecha de fin debe ser posterior a la fecha de inicio (al menos un día).']
+    if errors:
+        raise ValidationError(errors)
+    consultation = _locked(consultation_pk)
+    _ensure_treating_doctor(consultation, actor)
+    if consultation.status != Consultation.Status.CLOSED:
+        raise Conflict('Solo se puede emitir un certificado desde una consulta cerrada.')
+    certificate = repo.create_certificate(
+        consultation=consultation,
+        description=description,
+        rest_start_date=rest_start_date,
+        rest_end_date=rest_end_date,
+        issued_by=actor,
+    )
+    core_repo.audit(
+        actor,
+        'CERTIFICATE_ISSUED',
+        'certificate',
+        certificate.pk,
+        {
+            'consultation_id': consultation.pk,
+            'patient_id': consultation.patient_id,
+            'code': certificate.code,
+        },
+    )
+    return repo.certificate_by_id(certificate.pk)
+
+
+def get_certificate(actor, pk):
+    role = _role(actor)
+    if role not in ('DOCTOR', 'ADMIN'):
+        raise PermissionDenied('No tiene permiso para ver certificados.')
+    try:
+        certificate = repo.certificate_by_id(pk)
+    except Certificate.DoesNotExist:
+        raise NotFound('Certificado inexistente.')
+    if role == 'DOCTOR' and certificate.consultation.doctor_id != actor.pk:
+        raise PermissionDenied('Solo el médico tratante puede ver este certificado.')
+    return certificate
+
+
+def list_certificates(actor, consultation_id=None):
+    role = _role(actor)
+    if role not in ('DOCTOR', 'ADMIN'):
+        raise PermissionDenied('No tiene permiso para ver certificados.')
+    if consultation_id is not None:
+        try:
+            consultation = repo.consultation_by_id(consultation_id)
+        except Consultation.DoesNotExist:
+            raise NotFound('Consulta inexistente.')
+        if role == 'DOCTOR':
+            _ensure_treating_doctor(consultation, actor)
+        return repo.certificates(consultation.pk)
+    if role == 'ADMIN':
+        return repo.all_certificates()
+    return repo.doctor_certificates(actor.pk)
+
+
+@transaction.atomic
+def annul_certificate(actor, pk, reason):
+    _require_doctor(actor)
+    reason = (reason or '').strip()
+    if not reason:
+        raise ValidationError({'reason': ['Este campo no puede estar vacío.']})
+    try:
+        certificate = repo.lock_certificate(pk)
+    except Certificate.DoesNotExist:
+        raise NotFound('Certificado inexistente.')
+    if certificate.issued_by_id != actor.pk:
+        raise PermissionDenied('Solo el médico emisor puede anular este certificado.')
+    if certificate.status == Certificate.Status.VOIDED:
+        raise Conflict('El certificado ya está anulado.')
+    certificate.status = Certificate.Status.VOIDED
+    certificate.annulled_by = actor
+    certificate.annulled_at = timezone.now()
+    certificate.annulment_reason = reason
+    certificate.save(update_fields=['status', 'annulled_by', 'annulled_at', 'annulment_reason'])
+    core_repo.audit(
+        actor,
+        'CERTIFICATE_VOIDED',
+        'certificate',
+        certificate.pk,
+        {
+            'consultation_id': certificate.consultation_id,
+            'patient_id': certificate.consultation.patient_id,
+            'code': certificate.code,
+        },
+    )
+    return certificate

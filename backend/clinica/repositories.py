@@ -95,4 +95,32 @@ def create_medical_order(**data):
 
 
 def certificates(consultation_id):
-    return Certificate.objects.filter(consultation_id=consultation_id).order_by('issued_at', 'id')
+    return (
+        Certificate.objects.filter(consultation_id=consultation_id)
+        .select_related('consultation')
+        .order_by('issued_at', 'id')
+    )
+
+
+def certificate_by_id(pk):
+    return Certificate.objects.select_related('consultation').get(pk=pk)
+
+
+def lock_certificate(pk):
+    return Certificate.objects.select_for_update().select_related('consultation').get(pk=pk)
+
+
+def doctor_certificates(doctor_id):
+    return (
+        Certificate.objects.filter(consultation__doctor_id=doctor_id)
+        .select_related('consultation')
+        .order_by('issued_at', 'id')
+    )
+
+
+def all_certificates():
+    return Certificate.objects.select_related('consultation').order_by('issued_at', 'id')
+
+
+def create_certificate(**data):
+    return Certificate.objects.create(**data)

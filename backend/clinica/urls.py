@@ -14,4 +14,8 @@ urlpatterns = [
     path('medical-orders/', views.MedicalOrderList.as_view(), name='medical-order-list'),
     path('medical-orders/<int:pk>/', views.MedicalOrderDetail.as_view(), name='medical-order-detail'),
     path('medical-orders/<int:pk>/print/', views.MedicalOrderPrint.as_view(), name='medical-order-print'),
+    path('consultations/<int:pk>/certificates/', views.CertificateCreate.as_view(), name='certificate-create'),
+    path('certificates/', views.CertificateList.as_view(), name='certificate-list'),
+    path('certificates/<int:pk>/', views.CertificateDetail.as_view(), name='certificate-detail'),
+    path('certificates/<int:pk>/annul/', views.CertificateAnnul.as_view(), name='certificate-annul'),
 ]

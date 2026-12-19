@@ -177,3 +177,56 @@ class MedicalOrderPrint(APIView):
             {'order': order, 'consultation': order.consultation, 'doctor': doctor},
         )
         return HttpResponse(html, content_type='text/html; charset=utf-8')
+
+
+class CertificateCreate(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(request=s.CertificateCreateInput, responses={201: s.CertificateOutput})
+    def post(self, request, pk):
+        data = s.CertificateCreateInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        certificate = services.create_certificate(request.user, pk, **data.validated_data)
+        return Response(s.CertificateOutput(certificate).data, status=status.HTTP_201_CREATED)
+
+
+class CertificateList(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(name='consultation_id', type=OpenApiTypes.INT, required=False),
+        ],
+        responses=s.CertificateOutput(many=True),
+    )
+    def get(self, request):
+        consultation_id = request.query_params.get('consultation_id')
+        if consultation_id is not None:
+            try:
+                consultation_id = int(consultation_id)
+            except (TypeError, ValueError):
+                raise ValidationError({'consultation_id': ['Debe ser un entero.']})
+            if consultation_id < 1:
+                raise ValidationError({'consultation_id': ['Debe ser un entero mayor o igual a 1.']})
+        certificates = services.list_certificates(request.user, consultation_id)
+        return Response(s.CertificateOutput(certificates, many=True).data)
+
+
+class CertificateDetail(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(responses=s.CertificateOutput)
+    def get(self, request, pk):
+        certificate = services.get_certificate(request.user, pk)
+        return Response(s.CertificateOutput(certificate).data)
+
+
+class CertificateAnnul(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(request=s.CertificateAnnulInput, responses=s.CertificateOutput)
+    def post(self, request, pk):
+        data = s.CertificateAnnulInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        certificate = services.annul_certificate(request.user, pk, **data.validated_data)
+        return Response(s.CertificateOutput(certificate).data)

@@ -949,3 +949,284 @@ class MedicalOrderApiTests(APITestCase):
                 )
         self.assertEqual(MedicalOrder.objects.count(), 0)
         self.assertEqual(AuditEvent.objects.count(), 0)
+
+
+class CertificateApiTests(APITestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.doctor = user_model.objects.create_user(username='doctor', password='Example-password-587!')
+        Profile.objects.create(user=self.doctor, role='DOCTOR')
+        self.other_doctor = user_model.objects.create_user(username='other', password='Example-password-587!')
+        Profile.objects.create(user=self.other_doctor, role='DOCTOR')
+        self.admin = user_model.objects.create_user(username='admin', password='Example-password-587!')
+        Profile.objects.create(user=self.admin, role='ADMIN')
+        self.reception = user_model.objects.create_user(username='reception', password='Example-password-587!')
+        Profile.objects.create(user=self.reception, role='RECEPTION')
+        self.cashier = user_model.objects.create_user(username='cashier', password='Example-password-587!')
+        Profile.objects.create(user=self.cashier, role='CASHIER')
+        self.base = '/api/clinica/'
+
+    def make_consultation(self, appointment_id, patient_id, doctor, status=Consultation.Status.CLOSED):
+        data = {
+            'appointment_id': appointment_id,
+            'patient_id': patient_id,
+            'doctor_id': doctor.pk,
+            'reason': 'Dolor de cabeza',
+            'diagnosis': 'Cefalea tensional',
+        }
+        if status == Consultation.Status.CLOSED:
+            data.update(status=Consultation.Status.CLOSED, closed_at=timezone.now())
+        return repo.create_consultation(**data)
+
+    def payload(self, **overrides):
+        data = {
+            'description': 'Reposo por gripe',
+            'rest_start_date': '2026-12-19',
+            'rest_end_date': '2026-12-22',
+        }
+        data.update(overrides)
+        return data
+
+    def issue(self, consultation_pk, data=None):
+        return self.client.post(
+            f'{self.base}consultations/{consultation_pk}/certificates/',
+            self.payload() if data is None else data,
+            format='json',
+        )
+
+    def annul(self, certificate_pk, **payload):
+        data = {'reason': 'Error en las fechas'}
+        data.update(payload)
+        return self.client.post(f'{self.base}certificates/{certificate_pk}/annul/', data, format='json')
+
+    def test_create_certificate_records_fields_unique_code_and_audit(self):
+        consultation = self.make_consultation(1201, 55, self.doctor)
+        self.client.force_authenticate(self.doctor)
+        response = self.issue(consultation.pk)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data['consultation_id'], consultation.pk)
+        self.assertEqual(response.data['doctor_id'], self.doctor.pk)
+        self.assertEqual(response.data['patient_id'], 55)
+        self.assertEqual(response.data['description'], 'Reposo por gripe')
+        self.assertEqual(response.data['rest_start_date'], '2026-12-19')
+        self.assertEqual(response.data['rest_end_date'], '2026-12-22')
+        self.assertEqual(response.data['status'], Certificate.Status.ISSUED)
+        self.assertEqual(response.data['issued_by_id'], self.doctor.pk)
+        self.assertIsNotNone(response.data['issued_at'])
+        self.assertIsNotNone(response.data['code'])
+        self.assertNotEqual(response.data['code'], str(response.data['id']))
+        self.assertIsNone(response.data['annulled_at'])
+        self.assertEqual(response.data['annulment_reason'], '')
+
+        certificate = Certificate.objects.get(pk=response.data['id'])
+        self.assertEqual(certificate.consultation_id, consultation.pk)
+        event = AuditEvent.objects.get()
+        self.assertEqual(event.actor, self.doctor)
+        self.assertEqual(event.action, 'CERTIFICATE_ISSUED')
+        self.assertEqual(event.entity, 'certificate')
+        self.assertEqual(event.entity_id, str(certificate.pk))
+        self.assertEqual(
+            event.details,
+            {'consultation_id': consultation.pk, 'patient_id': 55, 'code': certificate.code},
+        )
+
+        second = self.issue(consultation.pk)
+        self.assertEqual(second.status_code, 201)
+        self.assertNotEqual(second.data['code'], response.data['code'])
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Certificate.objects.create(
+                    consultation=consultation,
+                    code=response.data['code'],
+                    description='Duplicado',
+                    rest_start_date=date(2026, 12, 19),
+                    rest_end_date=date(2026, 12, 20),
+                    issued_by=self.doctor,
+                )
+
+    def test_invalid_rest_range_and_missing_fields_return_400(self):
+        consultation = self.make_consultation(1202, 55, self.doctor)
+        self.client.force_authenticate(self.doctor)
+
+        response = self.issue(consultation.pk, {})
+        self.assertEqual(response.status_code, 400)
+        for field in ('description', 'rest_start_date', 'rest_end_date'):
+            self.assertIn(field, response.data)
+            self.assertIsInstance(response.data[field], list)
+
+        for data in (
+            self.payload(rest_start_date='2026-12-22', rest_end_date='2026-12-19'),
+            self.payload(rest_start_date='2026-12-19', rest_end_date='2026-12-19'),
+        ):
+            response = self.issue(consultation.pk, data)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('rest_end_date', response.data)
+            self.assertIsInstance(response.data['rest_end_date'], list)
+
+        response = self.issue(consultation.pk, self.payload(description='   '))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('description', response.data)
+
+        self.assertEqual(Certificate.objects.count(), 0)
+        self.assertEqual(AuditEvent.objects.count(), 0)
+
+    def test_rejected_from_draft_foreign_and_missing_consultation(self):
+        draft = self.make_consultation(1203, 55, self.doctor, status=Consultation.Status.DRAFT)
+        foreign = self.make_consultation(1204, 56, self.other_doctor)
+        own = self.make_consultation(1205, 55, self.doctor)
+        self.client.force_authenticate(self.doctor)
+
+        self.assertEqual(self.issue(draft.pk).status_code, 409)
+        self.assertEqual(self.issue(foreign.pk).status_code, 403)
+        self.assertEqual(self.issue(99999).status_code, 404)
+        self.assertEqual(Certificate.objects.count(), 0)
+        self.assertEqual(AuditEvent.objects.count(), 0)
+
+        self.assertEqual(self.issue(own.pk).status_code, 201)
+        self.assertEqual(Certificate.objects.count(), 1)
+
+    def test_annulment_preserves_record_and_rejects_second_annulment(self):
+        consultation = self.make_consultation(1206, 55, self.doctor)
+        self.client.force_authenticate(self.doctor)
+        certificate_id = self.issue(consultation.pk).data['id']
+
+        response = self.annul(certificate_id, reason='  Error en las fechas  ')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['status'], Certificate.Status.VOIDED)
+        self.assertEqual(response.data['annulment_reason'], 'Error en las fechas')
+        self.assertEqual(response.data['annulled_by_id'], self.doctor.pk)
+        self.assertIsNotNone(response.data['annulled_at'])
+
+        certificate = Certificate.objects.get(pk=certificate_id)
+        self.assertEqual(certificate.status, Certificate.Status.VOIDED)
+        self.assertEqual(certificate.annulment_reason, 'Error en las fechas')
+        self.assertEqual(certificate.annulled_by, self.doctor)
+        self.assertIsNotNone(certificate.annulled_at)
+        self.assertEqual(Certificate.objects.count(), 1)
+
+        response = self.annul(certificate_id, reason='Otra anulación')
+        self.assertEqual(response.status_code, 409)
+        certificate.refresh_from_db()
+        self.assertEqual(certificate.status, Certificate.Status.VOIDED)
+        self.assertEqual(certificate.annulment_reason, 'Error en las fechas')
+        self.assertEqual(AuditEvent.objects.filter(action='CERTIFICATE_VOIDED').count(), 1)
+
+        response = self.annul(certificate_id, reason='   ')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('reason', response.data)
+
+    def test_permissions_by_role_issuer_and_anonymous(self):
+        consultation = self.make_consultation(1207, 55, self.doctor)
+        self.client.force_authenticate(self.doctor)
+        certificate_id = self.issue(consultation.pk).data['id']
+
+        self.client.force_authenticate(self.other_doctor)
+        self.assertEqual(self.client.get(f'{self.base}certificates/{certificate_id}/').status_code, 403)
+        self.assertEqual(
+            self.client.get(f'{self.base}certificates/', {'consultation_id': consultation.pk}).status_code, 403
+        )
+        self.assertEqual(self.annul(certificate_id).status_code, 403)
+        self.assertEqual(self.issue(consultation.pk).status_code, 403)
+
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get(f'{self.base}certificates/{certificate_id}/').status_code, 200)
+        self.assertEqual(self.client.get(f'{self.base}certificates/').status_code, 200)
+        self.assertEqual(self.annul(certificate_id).status_code, 403)
+        self.assertEqual(self.issue(consultation.pk).status_code, 403)
+
+        for user in (self.reception, self.cashier):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.issue(consultation.pk).status_code, 403)
+            self.assertEqual(self.client.get(f'{self.base}certificates/').status_code, 403)
+            self.assertEqual(self.client.get(f'{self.base}certificates/{certificate_id}/').status_code, 403)
+            self.assertEqual(self.annul(certificate_id).status_code, 403)
+
+        anonymous = APIClient()
+        self.assertEqual(anonymous.post(
+            f'{self.base}consultations/{consultation.pk}/certificates/', self.payload(), format='json'
+        ).status_code, 401)
+        self.assertEqual(anonymous.get(f'{self.base}certificates/').status_code, 401)
+        self.assertEqual(anonymous.get(f'{self.base}certificates/{certificate_id}/').status_code, 401)
+        self.assertEqual(anonymous.post(
+            f'{self.base}certificates/{certificate_id}/annul/', {'reason': 'Motivo'}, format='json'
+        ).status_code, 401)
+
+        certificate = Certificate.objects.get(pk=certificate_id)
+        self.assertEqual(certificate.status, Certificate.Status.ISSUED)
+        self.assertIsNone(certificate.annulled_at)
+        self.assertEqual(AuditEvent.objects.count(), 1)
+
+    def test_listing_is_isolated_by_doctor_and_supports_consultation_filter(self):
+        own_consultation = self.make_consultation(1208, 10, self.doctor)
+        own_other_patient = self.make_consultation(1209, 11, self.doctor)
+        other_consultation = self.make_consultation(1210, 20, self.other_doctor)
+
+        self.client.force_authenticate(self.doctor)
+        own_id = self.issue(own_consultation.pk).data['id']
+        second_own_id = self.issue(own_other_patient.pk).data['id']
+        self.client.force_authenticate(self.other_doctor)
+        other_id = self.issue(other_consultation.pk).data['id']
+
+        self.client.force_authenticate(self.doctor)
+        response = self.client.get(f'{self.base}certificates/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['id'] for item in response.data], [own_id, second_own_id])
+        self.assertEqual([item['patient_id'] for item in response.data], [10, 11])
+
+        response = self.client.get(f'{self.base}certificates/', {'consultation_id': own_other_patient.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['id'] for item in response.data], [second_own_id])
+
+        self.assertEqual(
+            self.client.get(f'{self.base}certificates/', {'consultation_id': other_consultation.pk}).status_code, 403
+        )
+        self.assertEqual(
+            self.client.get(f'{self.base}certificates/', {'consultation_id': 99999}).status_code, 404
+        )
+        for bad in ('abc', '0'):
+            response = self.client.get(f'{self.base}certificates/', {'consultation_id': bad})
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('consultation_id', response.data)
+
+        self.client.force_authenticate(self.other_doctor)
+        response = self.client.get(f'{self.base}certificates/')
+        self.assertEqual([item['id'] for item in response.data], [other_id])
+
+        self.client.force_authenticate(self.admin)
+        response = self.client.get(f'{self.base}certificates/')
+        self.assertEqual([item['id'] for item in response.data], [own_id, second_own_id, other_id])
+        response = self.client.get(f'{self.base}certificates/', {'consultation_id': other_consultation.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['id'] for item in response.data], [other_id])
+
+    def test_rollback_when_certificate_audit_fails(self):
+        consultation = self.make_consultation(1211, 55, self.doctor)
+        with patch('core.repositories.audit', side_effect=RuntimeError('synthetic audit failure')):
+            with self.assertRaises(RuntimeError):
+                services.create_certificate(
+                    self.doctor,
+                    consultation.pk,
+                    'Reposo por gripe',
+                    date(2026, 12, 19),
+                    date(2026, 12, 22),
+                )
+        self.assertEqual(Certificate.objects.count(), 0)
+        self.assertEqual(AuditEvent.objects.count(), 0)
+
+        certificate = services.create_certificate(
+            self.doctor,
+            consultation.pk,
+            'Reposo por gripe',
+            date(2026, 12, 19),
+            date(2026, 12, 22),
+        )
+        self.assertEqual(AuditEvent.objects.count(), 1)
+        with patch('core.repositories.audit', side_effect=RuntimeError('synthetic audit failure')):
+            with self.assertRaises(RuntimeError):
+                services.annul_certificate(self.doctor, certificate.pk, 'Error en las fechas')
+        certificate.refresh_from_db()
+        self.assertEqual(certificate.status, Certificate.Status.ISSUED)
+        self.assertIsNone(certificate.annulled_by)
+        self.assertIsNone(certificate.annulled_at)
+        self.assertEqual(certificate.annulment_reason, '')
+        self.assertEqual(AuditEvent.objects.count(), 1)
