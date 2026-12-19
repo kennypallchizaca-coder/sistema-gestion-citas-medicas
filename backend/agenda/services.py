@@ -182,3 +182,10 @@ def cancelar_cita(actor, pk, motivo):
                 return cita
         except _MedicoCambiado:
             continue
+
+
+def consultar_por_cedula(cedula):
+    from registros.validadores import cedula_valida
+    if not cedula_valida(cedula):
+        raise ValidationError({'cedula': 'Cédula ecuatoriana inválida.'})
+    return repo.citas_por_cedula(cedula)

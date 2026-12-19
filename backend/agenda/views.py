@@ -1,6 +1,6 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from . import serializers, services
@@ -83,3 +83,21 @@ class CancelarCita(APIView):
         entrada.is_valid(raise_exception=True)
         cita = services.cancelar_cita(request.user, pk, entrada.validated_data['motivo'])
         return Response(serializers.CitaOutput(cita).data)
+
+
+class ConsultaCitasCedula(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: serializers.CitaConsultaOutput(many=True), 400: None, 401: None, 403: None})
+    def get(self, request, cedula):
+        from rest_framework.exceptions import PermissionDenied
+        user = request.user
+        if not user.is_active:
+            raise PermissionDenied()
+        role = 'ADMIN' if user.is_superuser else getattr(getattr(user, 'profile', None), 'role', None)
+        if role not in ('ADMIN', 'RECEPTION'):
+            paciente = getattr(user, 'paciente', None)
+            if not paciente or paciente.tipo_documento != 'CEDULA' or paciente.numero_documento != cedula:
+                raise PermissionDenied()
+        citas = services.consultar_por_cedula(cedula)
+        return Response(serializers.CitaConsultaOutput(citas, many=True).data)

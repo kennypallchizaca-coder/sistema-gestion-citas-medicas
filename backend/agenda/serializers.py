@@ -52,3 +52,10 @@ class ReprogramacionInput(EntradaEstricta):
 
 class CancelacionInput(EntradaEstricta):
     motivo = serializers.CharField(allow_blank=False, trim_whitespace=True)
+
+
+class CitaConsultaOutput(serializers.ModelSerializer):
+    class Meta:
+        from .models import Cita
+        model = Cita
+        fields = ('id', 'inicio', 'fin', 'medico', 'estado')

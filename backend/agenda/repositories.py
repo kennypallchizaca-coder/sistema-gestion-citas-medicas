@@ -36,3 +36,7 @@ def medico_de_cita(pk):
 
 def cita_bloqueada(pk):
     return Cita.objects.select_for_update().get(pk=pk)
+
+
+def citas_por_cedula(cedula):
+    return Cita.objects.filter(paciente__tipo_documento='CEDULA', paciente__numero_documento=cedula).order_by('inicio', 'id')

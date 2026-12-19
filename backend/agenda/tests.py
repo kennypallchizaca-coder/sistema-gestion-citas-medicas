@@ -366,3 +366,65 @@ class CambiosCitaAPITests(TestCase):
         self.assertEqual(self.client.post(self.reprogramar, self.datos, format='json').status_code, 200)
         self.cita.refresh_from_db()
         self.assertEqual(self.cita.fin - self.cita.inicio, timedelta(minutes=30))
+
+
+class ConsultaCedulaAPITests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user(username='paciente_rf11')
+        self.paciente = Paciente.objects.create(usuario=self.usuario, tipo_documento='CEDULA', numero_documento='0102030400', nombres='Paciente', fecha_nacimiento=date(2000, 1, 1), contacto='')
+        self.admin = get_user_model().objects.create_user(username='recepcion_rf11')
+        Profile.objects.create(user=self.admin, role=Profile.Role.RECEPTION)
+        self.sin_permiso = get_user_model().objects.create_user(username='sin_permiso_rf11')
+        Profile.objects.create(user=self.sin_permiso, role=Profile.Role.CASHIER)
+        self.medico = Medico.objects.create(documento='rf11', nombres='Médico', rol='Medico', especialidad='General', identificador_profesional='rf11')
+        self.inicio = timezone.now().replace(microsecond=0)
+        self.cita = Cita.objects.create(paciente=self.paciente, medico=self.medico, inicio=self.inicio,
+                                         fin=self.inicio + timedelta(minutes=30), duracion_minutos=30, motivo='Información privada')
+        self.url = '/api/v1/pacientes/0102030400/citas'
+        self.client = APIClient()
+
+    def auth(self, user):
+        token = Token.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + token.key)
+
+    def test_anonimo_y_permiso_previo_a_validacion(self):
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+        self.auth(self.sin_permiso)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.client.get('/api/v1/pacientes/invalida/citas').status_code, 403)
+
+    def test_paciente_solo_su_identidad_y_sin_datos_clinicos(self):
+        self.auth(self.usuario)
+        respuesta = self.client.get(self.url)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(len(respuesta.data), 1)
+        self.assertEqual(set(respuesta.data[0]), {'id', 'inicio', 'fin', 'medico', 'estado'})
+        self.assertEqual(respuesta.data[0]['id'], self.cita.pk)
+        self.assertEqual(self.client.get('/api/v1/pacientes/0102030405/citas').status_code, 403)
+        self.assertEqual(self.client.get('/api/v1/pacientes/invalida/citas').status_code, 403)
+
+    def test_recepcion_validacion_y_lista_vacia(self):
+        self.auth(self.admin)
+        self.assertEqual(self.client.get('/api/v1/pacientes/0102030405/citas').status_code, 400)
+        self.assertEqual(self.client.get('/api/v1/pacientes/0102030401/citas').status_code, 400)
+        self.cita.delete()
+        respuesta = self.client.get(self.url)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.data, [])
+
+    def test_recepcion_cedula_valida_sin_paciente_devuelve_lista_vacia(self):
+        self.auth(self.admin)
+        respuesta = self.client.get('/api/v1/pacientes/0102030418/citas')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.data, [])
+
+    def test_paciente_no_puede_ver_cedula_valida_ajena(self):
+        self.auth(self.usuario)
+        self.assertEqual(self.client.get('/api/v1/pacientes/0102030418/citas').status_code, 403)
+
+    def test_recepcion_puede_consultar_y_solo_recibe_campos_permitidos(self):
+        self.auth(self.admin)
+        respuesta = self.client.get(self.url)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(set(respuesta.data[0]), {'id', 'inicio', 'fin', 'medico', 'estado'})
+        self.assertNotIn('Información privada', str(respuesta.data))

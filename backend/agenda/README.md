@@ -9,7 +9,7 @@ Responsable: José Vanegas. Este módulo gestiona los horarios de los médicos y
 | RF07: disponibilidad | Crear, listar, modificar y eliminar intervalos de atención y bloqueo. |
 | RF08: reserva | Reservar una cita con control de disponibilidad y solapamientos. |
 | RF09–RF10 | Reprogramar y cancelar citas pendientes con auditoría. |
-| RF11 | Consulta por cédula pendiente del siguiente bloque. |
+| RF11 | Consulta por cédula con control de identidad y respuesta mínima. |
 
 ## Datos y reglas
 
@@ -23,7 +23,7 @@ Responsable: José Vanegas. Este módulo gestiona los horarios de los médicos y
 
 ## Autenticación y permisos
 
-Los endpoints de este módulo requieren un token de DRF y un usuario activo con perfil `ADMIN` o `RECEPTION` (también se admite un superusuario). Incluye el token en el encabezado:
+Las operaciones de gestión de agenda requieren un token de DRF y un usuario activo con perfil `ADMIN` o `RECEPTION` (también se admite un superusuario). Para la consulta por cédula también se admite al usuario vinculado al propio paciente. Incluye el token en el encabezado:
 
 ```http
 Authorization: Token <token>
@@ -42,6 +42,7 @@ Obtén el token mediante `POST /api/auth/login/`. En Swagger, disponible en `/ap
 | POST | `/api/agenda/citas/` | Reservar una cita. | `201` |
 | POST | `/api/agenda/citas/{id}/reprogramar/` | Cambiar médico y horario de una cita pendiente. | `200` |
 | POST | `/api/agenda/citas/{id}/cancelar/` | Cancelar una cita pendiente con motivo. | `200` |
+| GET | `/api/v1/pacientes/{cedula}/citas` | Consultar citas por cédula autorizada. | `200` |
 
 Un intervalo inexistente en `PATCH` o `DELETE` devuelve `404`. Los datos inválidos, la falta de cobertura y los bloqueos incompatibles devuelven `400`. Una reserva que cruza una cita no cancelada por médico o paciente devuelve `409`.
 
@@ -147,3 +148,52 @@ Content-Type: application/json
 ```
 
 La cita se conserva con estado `CANCELADA` y su motivo de cancelación; el horario queda libre para futuras reservas. Ambas operaciones guardan un evento de auditoría en la misma transacción; la reprogramación registra los horarios anterior y nuevo. Devuelven `400` ante una validación o estado inválido, `401` sin autenticación, `403` sin permiso y `404` si la cita no existe. Ambas respuestas exitosas incluyen la cita actualizada.
+
+
+## Consulta por cédula (RF11)
+
+`GET /api/v1/pacientes/{cedula}/citas` devuelve una lista JSON con únicamente `id`, `inicio`, `fin`, `medico` (identificador) y `estado`. Incluye los estados de cita almacenados, sin motivo ni datos clínicos.
+
+- `ADMIN`, `RECEPTION` y superusuarios activos pueden consultar cualquier cédula válida.
+- Un usuario activo vinculado a un paciente puede consultar exclusivamente la cédula de ese paciente; las demás identidades reciben `403`. No se requiere crear un perfil de paciente.
+- Sin autenticación se devuelve `401`. El permiso se comprueba antes de validar la cédula o revelar resultados. Para un usuario autorizado, una cédula ecuatoriana inválida devuelve `400`; una cédula válida sin citas devuelve `200` y `[]`, exista o no el paciente.
+
+```http
+GET /api/v1/pacientes/0102030400/citas
+Authorization: Token <token>
+```
+
+El ejemplo usa una cédula ficticia.
+
+
+## Declaración de uso de inteligencia artificial
+
+**Herramienta utilizada:** Codex de OpenAI. Se utilizó como apoyo para implementar, documentar y verificar el módulo de agenda. Las solicitudes y respuestas siguientes son fragmentos o resúmenes de las interacciones realizadas; deben revisarse antes de la entrega académica.
+
+### Consulta 1: reservas y solapamientos
+
+**Solicitud (fragmento real):** «BLOQUE 3 — Reserva de citas (RF08) [...] Validar médico activo, disponibilidad y duración. [...] Impedir cruces por médico y paciente. [...] Probar reservas simultáneas en PostgreSQL real.»
+
+**Respuesta (fragmento real):** «La reserva integra los pacientes y médicos existentes, comprueba que el médico esté activo y que el horario esté cubierto por atención sin bloqueos, y conserva en la cita la duración configurada.»
+
+**Fragmento del código apoyado por IA**, en `agenda/services.py`:
+
+```python
+except IntegrityError as exc:
+    nombre = getattr(getattr(exc.__cause__, 'diag', None), 'constraint_name', None)
+    if nombre in ('cita_medico_sin_solapamiento', 'cita_paciente_sin_solapamiento'):
+        raise ConflictoCita() from exc
+    raise
+```
+
+**Revisión crítica:** El controlador valida la entrada y delega al servicio; el servicio coordina repositorios, transacción y auditoría. El fragmento identifica las restricciones de PostgreSQL que indican solapamiento y permite responder `409`, sin ocultar errores de integridad distintos. Se ejecutaron pruebas de reservas simultáneas en PostgreSQL y una prueba manual en Swagger. Las pruebas cubren casos concretos, pero no garantizan ausencia de errores; falta la revisión del integrante responsable y la integración con los demás módulos.
+
+### Consulta 2: error al ejecutar las pruebas
+
+**Solicitud real:** «eso me salio», acompañada de la salida de la terminal con `connection refused` para PostgreSQL y los mensajes de que `uv` y `docker` no estaban disponibles.
+
+**Respuesta (resumen):** La IA identificó que las dependencias de Python estaban instaladas, pero PostgreSQL no estaba en ejecución; indicó cómo instalar Docker en Manjaro e iniciar el servicio definido por el proyecto. Después se ejecutaron las migraciones y las pruebas con PostgreSQL.
+
+**Revisión crítica:** El error ocurría antes de ejecutar las pruebas, por falta de conexión a la base de datos; no demostraba un fallo de los modelos. La solución se confirmó al iniciar el contenedor y ejecutar las pruebas realmente. `uv` no era necesario porque se había preparado el entorno virtual con `venv` y `pip`.
+
+Cada integrante debe revisar y completar su propia declaración con las interacciones y correcciones que correspondan a su entrega.
