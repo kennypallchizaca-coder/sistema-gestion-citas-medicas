@@ -132,3 +132,135 @@ class DisponibilidadAPITests(TestCase):
         respuesta = self.client.patch(f'{self.url}{creado["id"]}/', {'medico': 999}, format='json')
         self.assertEqual(respuesta.status_code, 400)
         self.assertEqual(Disponibilidad.objects.get(pk=creado['id']).medico_id, self.medico.pk)
+
+
+class ReservaAPITests(TestCase):
+    def setUp(self):
+        from core.models import Parameter
+        self.usuario = get_user_model().objects.create_user(username='reserva')
+        Profile.objects.create(user=self.usuario, role=Profile.Role.RECEPTION)
+        self.token = Token.objects.create(user=self.usuario)
+        self.client = APIClient()
+        self.medico = Medico.objects.create(documento='r1', nombres='Médico', rol='Medico', especialidad='General', identificador_profesional='r1')
+        self.paciente = Paciente.objects.create(tipo_documento='CEDULA', numero_documento='rp1', nombres='Paciente', fecha_nacimiento=date(2000, 1, 1), contacto='')
+        self.inicio = timezone.now().replace(microsecond=0) + timedelta(days=1)
+        Disponibilidad.objects.create(medico=self.medico, inicio=self.inicio, fin=self.inicio + timedelta(hours=2), tipo='ATENCION')
+        Parameter.objects.create(pk=1, duration_minutes=30)
+        self.url = '/api/agenda/citas/'
+        self.datos = {'medico': self.medico.pk, 'paciente': self.paciente.pk, 'inicio': self.inicio.isoformat(), 'motivo': 'Control'}
+
+    def autenticar(self):
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
+
+    def test_reserva_y_auditoria(self):
+        self.assertEqual(self.client.post(self.url, self.datos, format='json').status_code, 401)
+        self.autenticar()
+        respuesta = self.client.post(self.url, self.datos, format='json')
+        self.assertEqual(respuesta.status_code, 201)
+        cita = Cita.objects.get(pk=respuesta.data['id'])
+        self.assertEqual(cita.fin, self.inicio + timedelta(minutes=30))
+        self.assertEqual(cita.duracion_minutos, 30)
+        self.assertTrue(AuditEvent.objects.filter(actor=self.usuario, action='CITA_CREADA', entity_id=str(cita.pk)).exists())
+        self.assertEqual(self.client.post(self.url, self.datos, format='json').status_code, 409)
+        self.assertEqual(AuditEvent.objects.filter(action='CITA_CREADA').count(), 1)
+
+    def test_permiso_e_identificadores(self):
+        self.autenticar()
+        self.usuario.profile.role = Profile.Role.CASHIER
+        self.usuario.profile.save()
+        self.assertEqual(self.client.post(self.url, self.datos, format='json').status_code, 403)
+        self.usuario.profile.role = Profile.Role.RECEPTION
+        self.usuario.profile.save()
+        for datos in (dict(self.datos, paciente=99999), dict(self.datos, medico=99999), dict(self.datos, motivo='')):
+            self.assertEqual(self.client.post(self.url, datos, format='json').status_code, 400)
+        self.medico.activo = False
+        self.medico.save()
+        self.assertEqual(self.client.post(self.url, self.datos, format='json').status_code, 400)
+
+    def test_disponibilidad_y_bloqueo(self):
+        self.autenticar()
+        datos = dict(self.datos, inicio=(self.inicio + timedelta(hours=2)).isoformat())
+        self.assertEqual(self.client.post(self.url, datos, format='json').status_code, 400)
+        Disponibilidad.objects.create(medico=self.medico, inicio=self.inicio + timedelta(minutes=15), fin=self.inicio + timedelta(minutes=45), tipo='BLOQUEO')
+        self.assertEqual(self.client.post(self.url, self.datos, format='json').status_code, 400)
+        self.assertFalse(Cita.objects.exists())
+
+    def test_conflicto_paciente_con_otro_medico(self):
+        self.autenticar()
+        otro = Medico.objects.create(documento='r2', nombres='Otro', rol='Medico', especialidad='General', identificador_profesional='r2')
+        Disponibilidad.objects.create(medico=otro, inicio=self.inicio, fin=self.inicio + timedelta(hours=1), tipo='ATENCION')
+        self.assertEqual(self.client.post(self.url, self.datos, format='json').status_code, 201)
+        self.assertEqual(self.client.post(self.url, dict(self.datos, medico=otro.pk), format='json').status_code, 409)
+
+
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from django.db import close_old_connections, connection
+from django.test import TransactionTestCase, skipUnlessDBFeature
+
+
+class ReservasSimultaneasTests(TransactionTestCase):
+    def setUp(self):
+        from core.models import Parameter
+        self.usuario = get_user_model().objects.create_user(username='concurrente')
+        Profile.objects.create(user=self.usuario, role=Profile.Role.RECEPTION)
+        self.token = Token.objects.create(user=self.usuario).key
+        self.medicos = [Medico.objects.create(documento=f'c{i}', nombres='Médico', rol='Medico', especialidad='General', identificador_profesional=f'c{i}') for i in range(2)]
+        self.pacientes = [Paciente.objects.create(tipo_documento='CEDULA', numero_documento=f'c{i}', nombres='Paciente', fecha_nacimiento=date(2000, 1, 1), contacto='') for i in range(2)]
+        self.inicio = timezone.now().replace(microsecond=0) + timedelta(days=1)
+        for medico in self.medicos:
+            Disponibilidad.objects.create(medico=medico, inicio=self.inicio, fin=self.inicio + timedelta(hours=1), tipo='ATENCION')
+        Parameter.objects.create(pk=1, duration_minutes=30)
+
+    def _ejecutar(self, entradas):
+        barrera = Barrier(2, timeout=10)
+        def enviar(datos):
+            close_old_connections()
+            try:
+                cliente = APIClient()
+                cliente.credentials(HTTP_AUTHORIZATION='Token ' + self.token)
+                barrera.wait()
+                return cliente.post('/api/agenda/citas/', datos, format='json').status_code
+            finally:
+                close_old_connections()
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            return list(executor.map(enviar, entradas))
+
+    @skipUnlessDBFeature('has_select_for_update')
+    def test_mismo_medico_y_mismo_paciente(self):
+        self.assertEqual(connection.vendor, 'postgresql')
+        inicio = self.inicio.isoformat()
+        for caso in ('medico', 'paciente'):
+            with self.subTest(caso=caso):
+                Cita.objects.all().delete()
+                datos = [dict(medico=self.medicos[i if caso == 'paciente' else 0].pk,
+                              paciente=self.pacientes[i if caso == 'medico' else 0].pk,
+                              inicio=inicio, motivo='Control') for i in range(2)]
+                self.assertEqual(sorted(self._ejecutar(datos)), [201, 409])
+                self.assertEqual(Cita.objects.count(), 1)
+
+    @skipUnlessDBFeature('has_select_for_update')
+    def test_reserva_y_bloqueo_simultaneos(self):
+        self.assertEqual(connection.vendor, 'postgresql')
+        barrera = Barrier(2, timeout=10)
+        cita = {'medico': self.medicos[0].pk, 'paciente': self.pacientes[0].pk,
+                'inicio': self.inicio.isoformat(), 'motivo': 'Control'}
+        bloqueo = {'medico': self.medicos[0].pk, 'inicio': self.inicio.isoformat(),
+                   'fin': (self.inicio + timedelta(minutes=30)).isoformat(), 'tipo': 'BLOQUEO'}
+
+        def enviar(operacion):
+            close_old_connections()
+            try:
+                cliente = APIClient()
+                cliente.credentials(HTTP_AUTHORIZATION='Token ' + self.token)
+                barrera.wait()
+                ruta, datos = operacion
+                return cliente.post(ruta, datos, format='json').status_code
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            resultados = list(executor.map(enviar, [('/api/agenda/citas/', cita),
+                                                     ('/api/agenda/disponibilidades/', bloqueo)]))
+        self.assertEqual(sorted(resultados), [201, 400])
+        self.assertEqual(Cita.objects.count() + Disponibilidad.objects.filter(tipo='BLOQUEO').count(), 1)

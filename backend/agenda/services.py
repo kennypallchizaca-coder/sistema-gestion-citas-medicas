@@ -68,3 +68,43 @@ def eliminar_disponibilidad(actor, pk):
     anterior = _datos(obj)
     obj.delete()
     core_repo.audit(actor, 'DISPONIBILIDAD_ELIMINADA', 'disponibilidad', pk, {'anterior': anterior})
+
+
+class ConflictoCita(Exception):
+    pass
+
+
+def reservar_cita(actor, data):
+    from datetime import timedelta
+    from django.db import IntegrityError
+    from registros.services import medico_activo
+
+    try:
+        with transaction.atomic():
+            # The same doctor lock is used by availability mutations and deactivation.
+            medico = medico_activo(data['medico'])
+            paciente = repo.paciente_por_id(data['paciente'])
+            if paciente is None:
+                raise ValidationError({'paciente': 'Paciente inexistente.'})
+            duracion = core_repo.lock_parameter().duration_minutes
+            inicio = data['inicio']
+            try:
+                fin = inicio + timedelta(minutes=duracion)
+            except OverflowError:
+                raise ValidationError({'inicio': 'La fecha excede el rango permitido.'})
+            if not repo.cubre_atencion(medico.pk, inicio, fin):
+                raise ValidationError({'inicio': 'La cita debe estar contenida en un intervalo de atención.'})
+            if repo.existe_bloqueo(medico.pk, inicio, fin):
+                raise ValidationError({'inicio': 'El horario tiene un bloqueo.'})
+            cita = repo.crear_cita(paciente=paciente, medico=medico, inicio=inicio, fin=fin,
+                                   duracion_minutos=duracion, motivo=data['motivo'])
+            core_repo.audit(actor, 'CITA_CREADA', 'cita', cita.pk,
+                            {'paciente': paciente.pk, 'medico': medico.pk,
+                             'inicio': inicio.isoformat(), 'fin': fin.isoformat(),
+                             'duracion_minutos': duracion})
+            return cita
+    except IntegrityError as exc:
+        nombre = getattr(getattr(exc.__cause__, 'diag', None), 'constraint_name', None)
+        if nombre in ('cita_medico_sin_solapamiento', 'cita_paciente_sin_solapamiento'):
+            raise ConflictoCita() from exc
+        raise

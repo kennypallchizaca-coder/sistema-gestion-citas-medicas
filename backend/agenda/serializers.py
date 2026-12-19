@@ -28,3 +28,17 @@ class DisponibilidadOutput(serializers.ModelSerializer):
     class Meta:
         model = Disponibilidad
         fields = ('id', 'medico', 'inicio', 'fin', 'tipo')
+
+
+class ReservaInput(EntradaEstricta):
+    paciente = serializers.IntegerField(min_value=1)
+    medico = serializers.IntegerField(min_value=1)
+    inicio = serializers.DateTimeField()
+    motivo = serializers.CharField(allow_blank=False, trim_whitespace=True)
+
+
+class CitaOutput(serializers.ModelSerializer):
+    class Meta:
+        from .models import Cita
+        model = Cita
+        fields = ('id', 'paciente', 'medico', 'inicio', 'fin', 'duracion_minutos', 'motivo', 'estado')

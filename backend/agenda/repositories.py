@@ -11,3 +11,20 @@ def disponibilidad_bloqueada(pk):
 
 def citas_pendientes_solapadas(medico_id, inicio, fin):
     return Cita.objects.filter(medico_id=medico_id, estado=Cita.Estado.PENDIENTE, inicio__lt=fin, fin__gt=inicio).exists()
+
+
+def paciente_por_id(pk):
+    from registros.models import Paciente
+    return Paciente.objects.filter(pk=pk).first()
+
+
+def cubre_atencion(medico_id, inicio, fin):
+    return Disponibilidad.objects.filter(medico_id=medico_id, tipo=Disponibilidad.Tipo.ATENCION, inicio__lte=inicio, fin__gte=fin).exists()
+
+
+def existe_bloqueo(medico_id, inicio, fin):
+    return Disponibilidad.objects.filter(medico_id=medico_id, tipo=Disponibilidad.Tipo.BLOQUEO, inicio__lt=fin, fin__gt=inicio).exists()
+
+
+def crear_cita(**datos):
+    return Cita.objects.create(**datos)

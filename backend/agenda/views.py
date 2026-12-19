@@ -44,3 +44,17 @@ class DisponibilidadDetalle(APIView):
     def delete(self, request, pk):
         services.eliminar_disponibilidad(request.user, pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class Reservas(APIView):
+    permission_classes = [AccesoDisponibilidad]
+
+    @extend_schema(request=serializers.ReservaInput, responses={201: serializers.CitaOutput, 400: None, 401: None, 403: None, 409: None})
+    def post(self, request):
+        entrada = serializers.ReservaInput(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            cita = services.reservar_cita(request.user, entrada.validated_data)
+        except services.ConflictoCita:
+            return Response({'detail': 'El médico o el paciente ya tiene una cita en ese horario.'}, status=status.HTTP_409_CONFLICT)
+        return Response(serializers.CitaOutput(cita).data, status=status.HTTP_201_CREATED)
