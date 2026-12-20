@@ -1,9 +1,26 @@
 import os
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 BASE_DIR=Path(__file__).resolve().parent.parent
-SECRET_KEY=os.environ.get('DJANGO_SECRET_KEY','local-development-only-change-before-deployment')
+PRODUCTION=os.environ.get('DJANGO_ENV')=='production'
+DEV_SECRET='local-development-only-change-before-deployment'
+SECRET_KEY=os.environ.get('DJANGO_SECRET_KEY',DEV_SECRET)
 DEBUG=os.environ.get('DJANGO_DEBUG','0')=='1'
-ALLOWED_HOSTS=os.environ.get('DJANGO_ALLOWED_HOSTS','localhost,127.0.0.1,testserver').split(',')
+ALLOWED_HOSTS=[host.strip() for host in os.environ.get(
+    'DJANGO_ALLOWED_HOSTS','' if PRODUCTION else 'localhost,127.0.0.1,testserver'
+).split(',') if host.strip()]
+if PRODUCTION:
+    if DEBUG or SECRET_KEY==DEV_SECRET or len(SECRET_KEY)<50 or not ALLOWED_HOSTS or '*' in ALLOWED_HOSTS:
+        raise ImproperlyConfigured('Producción requiere DEBUG desactivado, secreto propio y hosts explícitos.')
+    if os.environ.get('TEST_SQLITE')=='1':
+        raise ImproperlyConfigured('Producción requiere PostgreSQL.')
+SECURE_SSL_REDIRECT=PRODUCTION
+SECURE_HSTS_SECONDS=31536000 if PRODUCTION else 0
+SESSION_COOKIE_SECURE=PRODUCTION
+CSRF_COOKIE_SECURE=PRODUCTION
+SECURE_PROXY_SSL_HEADER=(
+    ('HTTP_X_FORWARDED_PROTO','https') if PRODUCTION and os.environ.get('DJANGO_TRUST_HTTPS_PROXY')=='1' else None
+)
 INSTALLED_APPS=['django.contrib.auth','django.contrib.contenttypes','rest_framework','rest_framework.authtoken','drf_spectacular','core','registros','agenda','caja','clinica']
 MIDDLEWARE=['django.middleware.security.SecurityMiddleware','django.middleware.common.CommonMiddleware']
 ROOT_URLCONF='config.urls'

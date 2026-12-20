@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
+from django.test import SimpleTestCase
 from core.models import Profile, AuditEvent, Parameter
 class SecurityTests(APITestCase):
     def setUp(self):
@@ -113,3 +114,28 @@ class SecurityTests(APITestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.client.force_authenticate(get_user_model().objects.get(username="contador"))
         self.assertEqual(self.client.get("/api/users/").status_code, 403)
+
+
+class ProductionSettingsTests(SimpleTestCase):
+    def load_settings(self, **values):
+        from pathlib import Path
+        from runpy import run_path
+        from unittest.mock import patch
+        with patch.dict('os.environ', values, clear=True):
+            return run_path(str(Path(__file__).resolve().parents[1]/'config'/'settings.py'))
+
+    def test_production_hardening_requires_explicit_secret_and_hosts(self):
+        from django.core.exceptions import ImproperlyConfigured
+        with self.assertRaises(ImproperlyConfigured):
+            self.load_settings(DJANGO_ENV='production')
+        with self.assertRaises(ImproperlyConfigured):
+            self.load_settings(DJANGO_ENV='production', DJANGO_DEBUG='1',
+                               DJANGO_SECRET_KEY='sample-input-only-'+'abcd'*12, DJANGO_ALLOWED_HOSTS='backend.example')
+
+    def test_production_forces_https_without_implicit_proxy_trust(self):
+        config = self.load_settings(DJANGO_ENV='production', DJANGO_SECRET_KEY='sample-input-only-'+'abcd'*12,
+                                    DJANGO_ALLOWED_HOSTS='backend.example')
+        self.assertTrue(config['SECURE_SSL_REDIRECT'])
+        self.assertGreaterEqual(config['SECURE_HSTS_SECONDS'], 31536000)
+        self.assertIsNone(config['SECURE_PROXY_SSL_HEADER'])
+        self.assertTrue(config['CSRF_COOKIE_SECURE'])
