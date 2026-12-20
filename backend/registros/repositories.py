@@ -14,4 +14,4 @@ def es_medico(pk): return Medico.objects.filter(pk=pk).exists()
 def medicos(): return Medico.objects.order_by('pk')
 def medico_by_id(pk): return medicos().get(pk=pk)
 # activo vive en la tabla de Colaborador: se bloquean ambas filas.
-def locked_medico(pk): return Medico.objects.select_for_update(of=('self','colaborador_ptr')).get(pk=pk)
+def locked_medico(pk): return Medico.objects.select_for_update(of=('self','colaborador_ptr'),no_key=True).get(pk=pk)

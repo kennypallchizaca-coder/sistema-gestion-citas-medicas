@@ -310,6 +310,21 @@ class CambiosCitaAPITests(TestCase):
         self.cita.refresh_from_db()
         self.assertEqual(self.cita.inicio, self.inicio)
 
+    def test_reprogramacion_no_cambia_medico_de_una_consulta_vinculada(self):
+        from clinica.models import Consultation
+        self.auth()
+        Consultation.objects.create(appointment_id=self.cita.pk, patient_id=self.paciente.pk,
+                                    doctor_id=self.usuario.pk, appointment_record=self.cita,
+                                    patient_record=self.paciente, clinician_record=self.medico)
+        otro = Medico.objects.create(documento='cam2', nombres='Otro médico', rol='Medico',
+                                    especialidad='General', identificador_profesional='cam2')
+        destino = self.inicio+timedelta(hours=1)
+        Disponibilidad.objects.create(medico=otro, inicio=destino, fin=destino+timedelta(hours=1), tipo='ATENCION')
+        respuesta = self.client.post(self.reprogramar, dict(self.datos, medico=otro.pk), format='json')
+        self.assertEqual(respuesta.status_code, 400, respuesta.data)
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.medico_id, self.medico.pk)
+
     def test_reprogramar_conserva_id_duracion_y_audita(self):
         self.auth()
         r = self.client.post(self.reprogramar, self.datos, format='json')

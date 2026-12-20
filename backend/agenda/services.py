@@ -169,6 +169,8 @@ def reprogramar_cita(actor, pk, data):
             with transaction.atomic():
                 cita, medicos = _bloquear_cita_y_medicos(pk, data['medico'])
                 medico = medicos[data['medico']]
+                if medico.pk != cita.medico_id and repo.cita_tiene_consulta(cita.pk):
+                    raise ValidationError({'medico': 'No se puede cambiar el médico de una cita con consulta iniciada.'})
                 if not medico.activo:
                     raise ValidationError({'medico': 'El médico está inactivo.'})
                 inicio = data['inicio']

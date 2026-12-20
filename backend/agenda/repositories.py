@@ -53,3 +53,7 @@ def citas_cubiertas_sin_otra_disponibilidad(medico_id, disponibilidad_id, inicio
                                 inicio__gte=inicio, fin__lte=fin)
             .annotate(otra_cobertura=Exists(otras)).filter(otra_cobertura=False)
             .values_list('inicio', 'fin'))
+
+
+def cita_tiene_consulta(cita_id):
+    return Cita.objects.filter(pk=cita_id, clinical_consultation__isnull=False).exists()
