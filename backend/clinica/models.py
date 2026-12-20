@@ -15,10 +15,22 @@ class Consultation(models.Model):
     appointment_id = models.PositiveBigIntegerField(unique=True)
     patient_id = models.PositiveBigIntegerField()
     doctor_id = models.PositiveBigIntegerField()
+    appointment_record = models.OneToOneField(
+        'agenda.Cita', on_delete=models.PROTECT, null=True, related_name='clinical_consultation',
+    )
+    patient_record = models.ForeignKey(
+        'registros.Paciente', on_delete=models.PROTECT, null=True, related_name='clinical_consultations',
+    )
+    clinician_record = models.ForeignKey(
+        'registros.Medico', on_delete=models.PROTECT, null=True, related_name='clinical_consultations',
+    )
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
     reason = models.TextField(blank=True)
     diagnosis = models.TextField(blank=True)
     notes = models.TextField(blank=True)
+    antecedents = models.TextField(null=True, blank=True)
+    findings = models.TextField(null=True, blank=True)
+    plan = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     closed_at = models.DateTimeField(null=True, blank=True)
@@ -26,6 +38,16 @@ class Consultation(models.Model):
     class Meta:
         ordering = ['-created_at', '-id']
         constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(appointment_record__isnull=True, patient_record__isnull=True,
+                             clinician_record__isnull=True)
+                    | models.Q(appointment_record__isnull=False, patient_record__isnull=False,
+                               clinician_record__isnull=False, appointment_record=models.F('appointment_id'),
+                               patient_record=models.F('patient_id'))
+                ),
+                name='consultation_verified_links_consistent',
+            ),
             models.CheckConstraint(condition=models.Q(status__in=['BORRADOR', 'CERRADA']), name='consultation_status_valid'),
             models.CheckConstraint(
                 condition=models.Q(status='BORRADOR') | (~models.Q(reason='') & ~models.Q(diagnosis='')),
@@ -69,6 +91,7 @@ class PrescriptionItem(models.Model):
     dose = models.CharField(max_length=120)
     frequency = models.CharField(max_length=120)
     duration = models.CharField(max_length=120)
+    administration_route = models.CharField(max_length=120, null=True, blank=True)
     quantity = models.PositiveIntegerField()
 
     class Meta:

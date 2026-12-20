@@ -35,7 +35,8 @@ def _ensure_treating_doctor(consultation, actor):
 
 
 @transaction.atomic
-def create_consultation(actor, appointment_id, reason='', diagnosis='', notes=''):
+def create_consultation(actor, appointment_id, reason='', diagnosis='', notes='',
+                        antecedents=None, findings=None, plan=None):
     _require_doctor(actor)
     try:
         appointment = integrations.get_appointment(appointment_id)
@@ -59,9 +60,15 @@ def create_consultation(actor, appointment_id, reason='', diagnosis='', notes=''
                 appointment_id=appointment_id,
                 patient_id=appointment.patient_id,
                 doctor_id=actor.pk,
+                appointment_record_id=appointment_id,
+                patient_record_id=appointment.patient_id,
+                clinician_record_id=appointment.clinician_id,
                 reason=reason,
                 diagnosis=diagnosis,
                 notes=notes,
+                antecedents=antecedents,
+                findings=findings,
+                plan=plan,
             )
     except IntegrityError:
         raise ValidationError({'appointment_id': ['Ya existe una consulta para esta cita.']})
@@ -87,7 +94,7 @@ def update_consultation(actor, pk, data):
     _ensure_treating_doctor(consultation, actor)
     if consultation.status == Consultation.Status.CLOSED:
         raise Conflict('La consulta está cerrada y no puede editarse.')
-    fields = {key: value for key, value in data.items() if key in ('reason', 'diagnosis', 'notes')}
+    fields = {key: value for key, value in data.items() if key in ('reason', 'diagnosis', 'notes', 'antecedents', 'findings', 'plan')}
     for key, value in fields.items():
         setattr(consultation, key, value)
     if fields:
@@ -96,23 +103,23 @@ def update_consultation(actor, pk, data):
 
 
 @transaction.atomic
-def close_consultation(actor, pk, reason, diagnosis):
+def close_consultation(actor, pk, reason, diagnosis, antecedents, findings, plan):
     _require_doctor(actor)
-    reason = (reason or '').strip()
-    diagnosis = (diagnosis or '').strip()
-    errors = {}
-    if not reason:
-        errors['reason'] = ['Este campo no puede estar vacío.']
-    if not diagnosis:
-        errors['diagnosis'] = ['Este campo no puede estar vacío.']
+    values = {
+        key: (value or '').strip() for key, value in (
+            ('reason', reason), ('diagnosis', diagnosis), ('antecedents', antecedents),
+            ('findings', findings), ('plan', plan),
+        )
+    }
+    errors = {key: ['Este campo no puede estar vacío.'] for key, value in values.items() if not value}
     if errors:
         raise ValidationError(errors)
     consultation = _locked(pk)
     _ensure_treating_doctor(consultation, actor)
     if consultation.status == Consultation.Status.CLOSED:
         raise Conflict('La consulta ya está cerrada.')
-    consultation.reason = reason
-    consultation.diagnosis = diagnosis
+    for key, value in values.items():
+        setattr(consultation, key, value)
     consultation.status = Consultation.Status.CLOSED
     consultation.closed_at = timezone.now()
     consultation.save()
@@ -170,18 +177,45 @@ def get_patient_history(actor, patient_id):
     if not (actor and actor.is_authenticated and actor.is_active):
         raise PermissionDenied('No tiene permiso para ver la historia clínica.')
     role = _role(actor)
-    if role == 'ADMIN':
-        return repo.patient_history(patient_id)
-    if role != 'DOCTOR':
+    if role not in ('ADMIN', 'DOCTOR'):
         raise PermissionDenied('No tiene permiso para ver la historia clínica.')
-    if not repo.doctor_has_patient(actor.pk, patient_id):
+    if role == 'DOCTOR' and not repo.doctor_has_patient(actor.pk, patient_id):
         raise PermissionDenied('No tiene relación clínica con el paciente.')
-    return repo.patient_history(patient_id)
+    history = repo.patient_history(patient_id)
+    if role == 'DOCTOR':
+        history = repo.visible_patient_history(history, actor.pk)
+    core_repo.audit(actor, 'CLINICAL_HISTORY_ACCESSED', 'patient', patient_id)
+    return history
+
+
+def get_patient_timeline(actor, patient_id):
+    timeline = []
+    for consultation in get_patient_history(actor, patient_id).filter(
+        status=Consultation.Status.CLOSED,
+    ).prefetch_related('prescriptions__items', 'medical_orders', 'certificates'):
+        def event(kind, record, timestamp):
+            return {
+                'type': kind.upper(), 'consultation_id': consultation.pk,
+                'timestamp': timestamp, kind: record,
+            }
+
+        timeline.append(event('consultation', consultation, consultation.closed_at))
+        for kind, records, field in (
+            ('amendment', consultation.amendments.all(), 'created_at'),
+            ('prescription', consultation.prescriptions.all(), 'created_at'),
+            ('medical_order', consultation.medical_orders.all(), 'created_at'),
+            ('certificate', consultation.certificates.all(), 'issued_at'),
+        ):
+            timeline.extend(event(kind, record, getattr(record, field)) for record in records)
+    return sorted(timeline, key=lambda item: (
+        item['timestamp'], item['consultation_id'], item['type'],
+        item[item['type'].lower()].pk,
+    ))
 
 
 def _prescription_fields(item):
     fields = {}
-    for field in ('medication', 'dose', 'frequency', 'duration'):
+    for field in ('medication', 'dose', 'frequency', 'duration', 'administration_route'):
         value = item.get(field)
         value = value.strip() if isinstance(value, str) else ''
         if not value:

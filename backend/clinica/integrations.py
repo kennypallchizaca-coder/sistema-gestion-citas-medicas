@@ -13,6 +13,10 @@ class ClinicalAppointment:
         self.cita = cita
 
     @property
+    def clinician_id(self):
+        return self.cita.medico_id
+
+    @property
     def patient_id(self):
         return self.cita.paciente_id
 

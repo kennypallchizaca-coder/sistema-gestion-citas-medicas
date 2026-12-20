@@ -6,17 +6,26 @@ class ConsultationCreateInput(serializers.Serializer):
     reason = serializers.CharField(required=False, allow_blank=True)
     diagnosis = serializers.CharField(required=False, allow_blank=True)
     notes = serializers.CharField(required=False, allow_blank=True)
+    antecedents = serializers.CharField(required=False, allow_blank=True)
+    findings = serializers.CharField(required=False, allow_blank=True)
+    plan = serializers.CharField(required=False, allow_blank=True)
 
 
 class ConsultationUpdateInput(serializers.Serializer):
     reason = serializers.CharField(required=False, allow_blank=True)
     diagnosis = serializers.CharField(required=False, allow_blank=True)
     notes = serializers.CharField(required=False, allow_blank=True)
+    antecedents = serializers.CharField(required=False, allow_blank=True)
+    findings = serializers.CharField(required=False, allow_blank=True)
+    plan = serializers.CharField(required=False, allow_blank=True)
 
 
 class ConsultationCloseInput(serializers.Serializer):
     reason = serializers.CharField()
     diagnosis = serializers.CharField()
+    antecedents = serializers.CharField()
+    findings = serializers.CharField()
+    plan = serializers.CharField()
 
 
 class ConsultationOutput(serializers.Serializer):
@@ -28,6 +37,9 @@ class ConsultationOutput(serializers.Serializer):
     reason = serializers.CharField()
     diagnosis = serializers.CharField()
     notes = serializers.CharField()
+    antecedents = serializers.CharField(allow_null=True)
+    findings = serializers.CharField(allow_null=True)
+    plan = serializers.CharField(allow_null=True)
     created_at = serializers.DateTimeField()
     updated_at = serializers.DateTimeField()
     closed_at = serializers.DateTimeField(allow_null=True)
@@ -56,6 +68,7 @@ class PrescriptionItemInput(serializers.Serializer):
     dose = serializers.CharField(max_length=120)
     frequency = serializers.CharField(max_length=120)
     duration = serializers.CharField(max_length=120)
+    administration_route = serializers.CharField(max_length=120)
     quantity = serializers.IntegerField(min_value=1)
 
 
@@ -69,6 +82,7 @@ class PrescriptionItemOutput(serializers.Serializer):
     dose = serializers.CharField()
     frequency = serializers.CharField()
     duration = serializers.CharField()
+    administration_route = serializers.CharField(allow_null=True)
     quantity = serializers.IntegerField()
 
 
@@ -125,3 +139,16 @@ class CertificateOutput(serializers.Serializer):
     annulled_by_id = serializers.IntegerField(allow_null=True)
     annulled_at = serializers.DateTimeField(allow_null=True)
     annulment_reason = serializers.CharField()
+
+
+class HistoryEventOutput(serializers.Serializer):
+    type = serializers.ChoiceField(choices=[
+        'CONSULTATION', 'AMENDMENT', 'PRESCRIPTION', 'MEDICAL_ORDER', 'CERTIFICATE',
+    ])
+    consultation_id = serializers.IntegerField()
+    timestamp = serializers.DateTimeField()
+    consultation = ConsultationOutput(required=False)
+    amendment = AmendmentOutput(required=False)
+    prescription = PrescriptionOutput(required=False)
+    medical_order = MedicalOrderOutput(required=False)
+    certificate = CertificateOutput(required=False)

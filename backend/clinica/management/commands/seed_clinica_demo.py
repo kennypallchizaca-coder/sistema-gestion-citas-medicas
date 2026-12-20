@@ -1,5 +1,5 @@
 import os
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
@@ -7,7 +7,9 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from agenda.models import Cita
 from core.models import Profile
+from registros.models import Medico, Paciente
 from clinica.models import (
     Certificate,
     Consultation,
@@ -55,16 +57,40 @@ class Command(BaseCommand):
             users[role] = user
         doctor = users['DOCTOR']
 
-        consultation, _ = Consultation.objects.get_or_create(
-            appointment_id=9001,
+        patient, _ = Paciente.objects.get_or_create(
+            tipo_documento=Paciente.TipoDocumento.PASAPORTE,
+            numero_documento='DEMO-CLINICA',
+            defaults={'nombres': 'Paciente ficticio', 'fecha_nacimiento': date(1990, 1, 1)},
+        )
+        clinician, _ = Medico.objects.get_or_create(
+            usuario=doctor,
             defaults={
-                'patient_id': 9001,
+                'documento': 'DEMO-CLINICA-MEDICO', 'nombres': 'Médico ficticio', 'rol': 'Médico',
+                'especialidad': 'General', 'identificador_profesional': 'DEMO-CLINICA',
+            },
+        )
+        start = timezone.make_aware(datetime(2026, 12, 19, 8))
+        cita, _ = Cita.objects.get_or_create(
+            paciente=patient, medico=clinician, inicio=start, motivo='Control de demostración',
+            defaults={'fin': start + timedelta(minutes=30), 'duracion_minutos': 30,
+                      'estado': Cita.Estado.ATENDIDA},
+        )
+        consultation, _ = Consultation.objects.get_or_create(
+            appointment_record=cita,
+            defaults={
+                'appointment_id': cita.pk,
+                'patient_id': patient.pk,
                 'doctor_id': doctor.pk,
+                'patient_record': patient,
+                'clinician_record': clinician,
                 'status': Consultation.Status.CLOSED,
                 'reason': 'Control ficticio de seguimiento',
-                'diagnosis': 'Cuadro gripal leve (dato ficticio)',
+                'diagnosis': 'Diagnóstico ficticio',
                 'notes': 'Registro de demostración, no corresponde a un paciente real.',
-                'closed_at': timezone.now(),
+                'antecedents': 'Antecedentes ficticios',
+                'findings': 'Hallazgos ficticios',
+                'plan': 'Plan ficticio de seguimiento',
+                'closed_at': start + timedelta(minutes=30),
             },
         )
         ConsultationAmendment.objects.get_or_create(
@@ -77,7 +103,7 @@ class Command(BaseCommand):
         PrescriptionItem.objects.get_or_create(
             prescription=prescription,
             medication='Paracetamol (ejemplo ficticio)',
-            defaults={'dose': '500 mg', 'frequency': 'Cada 8 horas', 'duration': '3 días', 'quantity': 3},
+            defaults={'dose': '500 mg', 'frequency': 'Cada 8 horas', 'duration': '3 días', 'administration_route': 'Oral (ficticia)', 'quantity': 3},
         )
         MedicalOrder.objects.get_or_create(
             consultation=consultation,

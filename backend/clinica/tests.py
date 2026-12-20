@@ -14,13 +14,40 @@ from . import integrations, repositories as repo, services
 from .models import Certificate, Consultation, ConsultationAmendment, MedicalOrder, Prescription, PrescriptionItem
 
 
+def clinical_fixture(appointment_id, patient_id, doctor_id):
+    from agenda.models import Cita
+    from registros.models import Medico, Paciente
+
+    patient, _ = Paciente.objects.get_or_create(
+        pk=patient_id,
+        defaults={'tipo_documento': 'PASAPORTE', 'numero_documento': 'TEST-' + str(patient_id),
+                  'nombres': 'Paciente ficticio', 'fecha_nacimiento': date(1990, 1, 1)},
+    )
+    doctor, _ = Medico.objects.get_or_create(
+        usuario_id=doctor_id,
+        defaults={'documento': 'TEST-' + str(doctor_id), 'nombres': 'Médico ficticio',
+                  'rol': 'Médico', 'especialidad': 'General',
+                  'identificador_profesional': 'TEST-' + str(doctor_id)},
+    )
+    start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(hours=appointment_id)
+    cita = Cita.objects.create(pk=appointment_id, paciente=patient, medico=doctor, inicio=start,
+                               fin=start+timedelta(minutes=30), duracion_minutos=30, motivo='Ejemplo')
+    return {
+        'appointment_record_id': cita.pk, 'patient_record_id': patient.pk,
+        'clinician_record_id': doctor.pk,
+    }
+
+
 class ConsultationModelTests(TestCase):
     def test_create_and_query_consultation(self):
-        created = repo.create_consultation(appointment_id=1001, patient_id=10, doctor_id=20, reason='Dolor torácico')
+        doctor = get_user_model().objects.create_user(username='medico-modelo')
+        linked = clinical_fixture(1001, 10, doctor.pk)
+        created = repo.create_consultation(appointment_id=1001, patient_id=10, doctor_id=doctor.pk,
+                                           reason='Dolor torácico', **linked)
         found = repo.consultation_by_id(created.pk)
         self.assertEqual(found.appointment_id, 1001)
         self.assertEqual(found.patient_id, 10)
-        self.assertEqual(found.doctor_id, 20)
+        self.assertEqual(found.doctor_id, doctor.pk)
         self.assertEqual(found.status, Consultation.Status.DRAFT)
         self.assertEqual(list(repo.patient_history(10)), [found])
 
@@ -129,7 +156,122 @@ class IntegrationTests(APITestCase):
 
     def cerrar(self, pk):
         return self.client.post(f'{self.url}{pk}/close/',
-                                {'reason': 'Control', 'diagnosis': 'Dato ficticio'}, format='json')
+                                {'reason': 'Control', 'diagnosis': 'Dato ficticio',
+                                 'antecedents': 'Ficticios', 'findings': 'Ficticios', 'plan': 'Ficticio'},
+                                format='json')
+
+    def test_created_consultation_protects_real_appointment_and_verified_patient(self):
+        from django.db.models import ProtectedError
+        pk = self.crear_consulta()
+        consultation = Consultation.objects.get(pk=pk)
+        self.assertEqual(getattr(consultation, 'appointment_record_id', None), self.cita.pk)
+        self.assertEqual(consultation.patient_record_id, self.cita.paciente_id)
+        self.assertEqual(consultation.clinician_record_id, self.cita.medico_id)
+        with self.assertRaises(ProtectedError):
+            self.cita.delete()
+
+    def test_legacy_numeric_collision_does_not_block_a_real_appointment(self):
+        Consultation.objects.create(
+            appointment_id=self.cita.pk, patient_id=self.cita.paciente_id+10000,
+            doctor_id=self.cita.medico.usuario_id, reason='Demo legacy no vinculada',
+        )
+        pk = self.crear_consulta()
+        self.assertEqual(Consultation.objects.get(pk=pk).appointment_record_id, self.cita.pk)
+
+    def test_unverified_legacy_note_is_not_associated_with_current_patient(self):
+        pk = self.crear_consulta()
+        self.assertEqual(self.cerrar(pk).status_code, 200)
+        legacy = Consultation.objects.create(
+            appointment_id=self.cita.pk+10000, patient_id=self.cita.paciente_id,
+            doctor_id=self.cita.medico.usuario_id, reason='Dato legado no verificado',
+            diagnosis='Ficticio', status=Consultation.Status.CLOSED, closed_at=timezone.now(),
+        )
+        url = f'/api/clinica/patients/{self.cita.paciente_id}/history/'
+        result = self.client.get(url)
+        self.assertEqual(result.status_code, 200, result.content)
+        self.assertEqual([consultation['id'] for consultation in result.data], [pk])
+        self.assertTrue(Consultation.objects.filter(pk=legacy.pk).exists())
+
+    def test_close_requires_all_distinct_clinical_fields(self):
+        pk = self.crear_consulta()
+        subset = {'reason': 'Control', 'diagnosis': 'Diagnóstico ficticio'}
+        url = f'{self.url}{pk}/close/'
+        result = self.client.post(url, subset, format='json')
+        self.assertEqual(result.status_code, 400, result.data)
+        for key in ('antecedents', 'findings', 'plan'):
+            self.assertIn(key, result.data)
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.estado, 'PENDIENTE')
+        self.assertFalse(AuditEvent.objects.filter(action='CONSULTATION_CLOSED').exists())
+        expected = {'antecedents': 'Sin antecedentes referidos', 'findings': 'Hallazgo ficticio',
+                    'plan': 'Plan ficticio'}
+        result = self.client.post(url, {**subset, **expected}, format='json')
+        self.assertEqual(result.status_code, 200, result.data)
+        consultation = Consultation.objects.get(pk=pk)
+        for key, value in expected.items():
+            self.assertEqual(getattr(consultation, key), value)
+            self.assertEqual(result.data[key], value)
+
+    def test_history_records_successful_access_only(self):
+        self.crear_consulta()
+        url = f'/api/clinica/patients/{self.cita.paciente_id}/history/'
+        other = get_user_model().objects.create_user(username='sin-relacion-clinica')
+        Profile.objects.create(user=other, role='DOCTOR')
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertFalse(AuditEvent.objects.filter(action='CLINICAL_HISTORY_ACCESSED').exists())
+        doctor = self.cita.medico.usuario
+        self.client.force_authenticate(doctor)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        audit = AuditEvent.objects.get(action='CLINICAL_HISTORY_ACCESSED')
+        self.assertEqual(audit.actor_id, doctor.pk)
+        self.assertEqual(audit.entity_id, str(self.cita.paciente_id))
+        self.assertEqual(audit.details, {})
+
+    def test_prescription_requires_administration_route(self):
+        pk = self.crear_consulta()
+        self.assertEqual(self.cerrar(pk).status_code, 200)
+        item = {'medication': 'Medicamento ficticio', 'dose': 'Dosis ficticia',
+                'frequency': 'Frecuencia ficticia', 'duration': 'Duración ficticia', 'quantity': 1}
+        url = f'{self.url}{pk}/prescriptions/'
+        result = self.client.post(url, {'items': [item]}, format='json')
+        self.assertEqual(result.status_code, 400, result.data)
+        self.assertIn('administration_route', result.data['items'][0])
+        self.assertFalse(Prescription.objects.exists())
+        item['administration_route'] = 'Oral (ejemplo ficticio)'
+        result = self.client.post(url, {'items': [item]}, format='json')
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(result.data['items'][0]['administration_route'], item['administration_route'])
+
+    def test_timeline_combines_records_in_event_time_order(self):
+        pk = self.crear_consulta()
+        self.assertEqual(self.cerrar(pk).status_code, 200)
+        prescription = Prescription.objects.create(consultation_id=pk)
+        certificate = Certificate.objects.create(
+            consultation_id=pk, description='Ficticio', rest_start_date=date(2026, 12, 19),
+            rest_end_date=date(2026, 12, 20), issued_by=self.cita.medico.usuario,
+        )
+        order = MedicalOrder.objects.create(consultation_id=pk, order_type='LAB', description='Ficticia')
+        amendment = ConsultationAmendment.objects.create(
+            consultation_id=pk, reason='Nota ficticia', text='Prueba', author=self.cita.medico.usuario,
+        )
+        timestamp = timezone.now()
+        for record, field, offset in (
+            (Consultation.objects.get(pk=pk), 'closed_at', 5), (order, 'created_at', 4),
+            (prescription, 'created_at', 3), (amendment, 'created_at', 2), (certificate, 'issued_at', 1),
+        ):
+            type(record).objects.filter(pk=record.pk).update(**{field: timestamp - timedelta(days=offset)})
+        url = f'/api/clinica/patients/{self.cita.paciente_id}/history/timeline/'
+        result = self.client.get(url)
+        self.assertEqual(result.status_code, 200, result.content)
+        self.assertEqual([event['type'] for event in result.data],
+                         ['CONSULTATION', 'MEDICAL_ORDER', 'PRESCRIPTION', 'AMENDMENT', 'CERTIFICATE'])
+        self.assertEqual([event['consultation_id'] for event in result.data], [pk] * 5)
+        self.assertEqual(result.data[1]['medical_order']['description'], 'Ficticia')
+        receptionist = get_user_model().objects.create_user(username='recepcion-timeline')
+        Profile.objects.create(user=receptionist, role='RECEPTION')
+        self.client.force_authenticate(receptionist)
+        self.assertEqual(self.client.get(url).status_code, 403)
 
     def test_cerrar_consulta_actualiza_la_cita_real(self):
         pk = self.crear_consulta()
@@ -181,6 +323,7 @@ class ConsultationApiTests(APITestCase):
         self.cashier = user_model.objects.create_user(username='cashier', password='Example-password-587!')
         Profile.objects.create(user=self.cashier, role='CASHIER')
         self.appointment = FakeAppointment(pk=101, patient_id=55, doctor_id=self.doctor.pk)
+        self.appointment.clinician_id = clinical_fixture(101, 55, self.doctor.pk)['clinician_record_id']
         patcher = patch('clinica.integrations.get_appointment', return_value=self.appointment)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -193,7 +336,8 @@ class ConsultationApiTests(APITestCase):
         return self.client.post(self.base, data)
 
     def close(self, pk, **payload):
-        data = {'reason': 'Dolor de cabeza', 'diagnosis': 'Cefalea tensional'}
+        data = {'reason': 'Dolor de cabeza', 'diagnosis': 'Cefalea tensional',
+                'antecedents': 'Ficticios', 'findings': 'Ficticios', 'plan': 'Ficticio'}
         data.update(payload)
         return self.client.post(f'{self.base}{pk}/close/', data)
 
@@ -325,7 +469,7 @@ class ConsultationApiTests(APITestCase):
         consultation = Consultation.objects.get(pk=self.create_draft().data['id'])
         with patch('core.repositories.audit', side_effect=RuntimeError('synthetic audit failure')):
             with self.assertRaises(RuntimeError):
-                services.close_consultation(self.doctor, consultation.pk, 'Motivo', 'Diagnóstico')
+                services.close_consultation(self.doctor, consultation.pk, 'Motivo', 'Diagnóstico', 'Antecedentes', 'Hallazgos', 'Plan')
         consultation.refresh_from_db()
         self.assertEqual(consultation.status, Consultation.Status.DRAFT)
         self.assertIsNone(consultation.closed_at)
@@ -336,7 +480,7 @@ class ConsultationApiTests(APITestCase):
         consultation = Consultation.objects.get(pk=self.create_draft().data['id'])
         with patch('clinica.integrations.mark_appointment_attended', side_effect=RuntimeError('synthetic agenda failure')):
             with self.assertRaises(RuntimeError):
-                services.close_consultation(self.doctor, consultation.pk, 'Motivo', 'Diagnóstico')
+                services.close_consultation(self.doctor, consultation.pk, 'Motivo', 'Diagnóstico', 'Antecedentes', 'Hallazgos', 'Plan')
         consultation.refresh_from_db()
         self.assertEqual(consultation.status, Consultation.Status.DRAFT)
         self.assertIsNone(consultation.closed_at)
@@ -361,6 +505,7 @@ class AmendmentAndHistoryApiTests(APITestCase):
 
     def make_consultation(self, appointment_id, patient_id, doctor, status=Consultation.Status.CLOSED, created_at=None):
         data = {
+            **clinical_fixture(appointment_id, patient_id, doctor.pk),
             'appointment_id': appointment_id,
             'patient_id': patient_id,
             'doctor_id': doctor.pk,
@@ -568,6 +713,7 @@ class PrescriptionApiTests(APITestCase):
             'medication': 'Paracetamol',
             'dose': '500 mg',
             'frequency': 'Cada 8 horas',
+            'administration_route': 'Oral',
             'duration': '3 días',
             'quantity': 3,
         }
@@ -1302,8 +1448,10 @@ class SeedClinicaDemoCommandTests(TestCase):
         self.assertTrue(get_user_model().objects.get(username='medico.demo').check_password(self.password))
         consultation = Consultation.objects.get()
         self.assertEqual(consultation.status, Consultation.Status.CLOSED)
-        self.assertEqual(consultation.appointment_id, 9001)
-        self.assertEqual(consultation.patient_id, 9001)
+        self.assertEqual(consultation.appointment_record.pk, consultation.appointment_id)
+        self.assertEqual(consultation.patient_record.pk, consultation.patient_id)
+        self.assertEqual(consultation.appointment_record.estado, 'ATENDIDA')
+        self.assertEqual(consultation.clinician_record.usuario_id, consultation.doctor_id)
         self.assertEqual(Consultation.objects.count(), 1)
         self.assertEqual(ConsultationAmendment.objects.count(), 1)
         self.assertEqual(Prescription.objects.count(), 1)

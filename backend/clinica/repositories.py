@@ -1,3 +1,5 @@
+from django.db.models import F, Q
+
 from .models import Certificate, Consultation, ConsultationAmendment, MedicalOrder, Prescription, PrescriptionItem
 
 
@@ -21,12 +23,22 @@ def create_consultation(**data):
     return Consultation.objects.create(**data)
 
 
+def linked_patient_consultations(patient_id):
+    return consultations().filter(
+        patient_record_id=patient_id, appointment_record__paciente_id=F('patient_record_id'),
+    )
+
+
 def patient_history(patient_id):
-    return consultations().filter(patient_id=patient_id).prefetch_related('amendments').order_by('created_at', 'id')
+    return linked_patient_consultations(patient_id).prefetch_related('amendments').order_by('created_at', 'id')
+
+
+def visible_patient_history(history, doctor_id):
+    return history.filter(Q(status=Consultation.Status.CLOSED) | Q(doctor_id=doctor_id))
 
 
 def doctor_has_patient(doctor_id, patient_id):
-    return consultations().filter(doctor_id=doctor_id, patient_id=patient_id).exists()
+    return linked_patient_consultations(patient_id).filter(doctor_id=doctor_id).exists()
 
 
 def amendments(consultation_id):

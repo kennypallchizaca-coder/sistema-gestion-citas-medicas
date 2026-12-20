@@ -78,7 +78,22 @@ class PatientHistory(APIView):
     @extend_schema(responses=s.ConsultationHistoryOutput(many=True))
     def get(self, request, patient_id):
         history = services.get_patient_history(request.user, patient_id)
-        return Response(s.ConsultationHistoryOutput(history, many=True).data)
+        return Response(
+            s.ConsultationHistoryOutput(history, many=True).data,
+            headers={'Cache-Control': 'private, no-store'},
+        )
+
+
+class PatientTimeline(APIView):
+    permission_classes = [ClinicalRole]
+
+    @extend_schema(responses=s.HistoryEventOutput(many=True))
+    def get(self, request, patient_id):
+        timeline = services.get_patient_timeline(request.user, patient_id)
+        return Response(
+            s.HistoryEventOutput(timeline, many=True).data,
+            headers={'Cache-Control': 'private, no-store'},
+        )
 
 
 class PrescriptionCreate(APIView):
