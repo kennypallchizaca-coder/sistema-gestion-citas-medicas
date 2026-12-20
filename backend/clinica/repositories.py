@@ -16,7 +16,7 @@ def lock_consultation(pk):
 
 
 def consultation_by_appointment(appointment_id):
-    return consultations().get(appointment_id=appointment_id)
+    return consultations().get(appointment_record_id=appointment_id)
 
 
 def create_consultation(**data):

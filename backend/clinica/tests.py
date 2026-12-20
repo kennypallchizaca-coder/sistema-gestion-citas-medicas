@@ -52,10 +52,12 @@ class ConsultationModelTests(TestCase):
         self.assertEqual(list(repo.patient_history(10)), [found])
 
     def test_one_consultation_per_appointment(self):
-        repo.create_consultation(appointment_id=2001, patient_id=1, doctor_id=2)
+        doctor = get_user_model().objects.create_user(username='doctor-cita-unica')
+        links = clinical_fixture(2001, 1, doctor.pk)
+        repo.create_consultation(appointment_id=2001, patient_id=1, doctor_id=doctor.pk, **links)
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
-                repo.create_consultation(appointment_id=2001, patient_id=1, doctor_id=2)
+                repo.create_consultation(appointment_id=2001, patient_id=1, doctor_id=doctor.pk, **links)
 
     def test_closed_consultation_requires_reason_diagnosis_and_timestamp(self):
         with self.assertRaises(IntegrityError):
@@ -70,7 +72,7 @@ class ConsultationModelTests(TestCase):
             diagnosis='Sano',
             closed_at=timezone.now(),
         )
-        self.assertEqual(repo.consultation_by_appointment(3002), closed)
+        self.assertEqual(repo.consultation_by_id(closed.pk), closed)
 
 
 class CertificateModelTests(TestCase):

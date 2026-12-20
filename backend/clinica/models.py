@@ -12,7 +12,7 @@ class Consultation(models.Model):
         DRAFT = 'BORRADOR', 'Borrador'
         CLOSED = 'CERRADA', 'Cerrada'
 
-    appointment_id = models.PositiveBigIntegerField(unique=True)
+    appointment_id = models.PositiveBigIntegerField(db_index=True)
     patient_id = models.PositiveBigIntegerField()
     doctor_id = models.PositiveBigIntegerField()
     appointment_record = models.OneToOneField(
