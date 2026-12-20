@@ -50,5 +50,6 @@ El usuario de desarrollo requiere permisos para crear la base de pruebas. GitHub
 
 - [Registros](backend/registros/README.md) · [Agenda](backend/agenda/README.md) · [Clínica](backend/docs/VERIFICACION_CLINICA.md) · [Caja](backend/caja/README.md)
 - [Guía de contribución](docs/CONTRIBUIR.md) · [Flujo de pruebas en GitHub Actions](.github/workflows/ci.yml)
+- [Trazabilidad](docs/TRAZABILIDAD_T02_03.md) · [Operación y aceptación](docs/OPERACION_Y_ACEPTACION.md) · [Guía de presentación](docs/GUIA_DE_PRESENTACION.md)
 
 Abre una rama por cambio y presenta un pull request. Integra mediante **merge commit** para conservar el historial y la autoría de los commits. La configuración de arranque es para desarrollo local; no uses datos clínicos reales ni las credenciales de demostración en producción.
