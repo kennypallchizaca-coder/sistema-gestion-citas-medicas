@@ -4,7 +4,7 @@
 
 En el servidor configure `DJANGO_ENV=production`, un `DJANGO_SECRET_KEY` propio de al menos 50 caracteres, `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS` con los nombres DNS autorizados y las credenciales propias de PostgreSQL. Para una base remota, configure también `POSTGRES_SSLMODE=verify-full` y `POSTGRES_SSLROOTCERT` con la ruta a la CA de confianza de PostgreSQL. Mantenga el puerto de Django en una interfaz privada. Termine TLS en un proxy inverso con un certificado válido para el nombre público y redirija HTTP a HTTPS. Si el proxy termina TLS, active `DJANGO_TRUST_HTTPS_PROXY=1` **solo** cuando ese proxy sustituya `X-Forwarded-Proto` y Django no acepte conexiones directas. No confíe en una cabecera enviada por el cliente. No active `DJANGO_HSTS_SUBDOMAINS` o `DJANGO_HSTS_PRELOAD` sin comprobar el alcance completo del dominio y el compromiso operativo de mantener HTTPS.
 
-Compruebe desde otro equipo que HTTP redirige a HTTPS, el certificado es válido y un acceso HTTPS autorizado devuelve datos. Django redirige a HTTPS en producción y añade HSTS en respuestas seguras; probar esa configuración localmente no acredita un despliegue remoto.
+Compruebe desde otro equipo que HTTP redirige a HTTPS, el certificado es válido y un acceso HTTPS autorizado devuelve datos. Django redirige a HTTPS en producción y añade HSTS en respuestas seguras; la prueba local con certificado de laboratorio devolvió HTTP 301 y HTTPS 200 con HSTS. Esa evidencia no acredita un despliegue remoto.
 
 ## RNF04 · Respaldo y recuperación
 
@@ -14,7 +14,7 @@ Se requieren clientes PostgreSQL y OpenSSL con CMS. La clave privada se guarda s
 2. Para comprobar restauración, cree una base vacía independiente; ejecute `PGDATABASE=consultorio_recuperacion scripts/operacion/restaurar.sh archivo.dump.cms certificado.pem clave-privada.pem`. El script comprueba el destino, autentica el archivo cifrado antes de cargarlo y aplica la restauración en una transacción.
 3. Cronometre desde inicio del incidente de prueba hasta que la aplicación responda y sus conteos se verifiquen. Compare la marca del último dato recuperado con la hora de corte. Criterios: recuperación ≤ 4 h; pérdida ≤ 24 h.
 
-Prueba de laboratorio realizada con PostgreSQL 17 y datos ficticios: se recuperó el valor de prueba esperado; el intento con clave incorrecta no creó tablas y el destino no vacío fue rechazado. Esta prueba no acredita que opere una tarea diaria o que exista evidencia de 24 horas en infraestructura real.
+Prueba de laboratorio realizada con PostgreSQL 17 y datos ficticios: se recuperó el valor de prueba esperado en 1,15 s de restauración, sin contar la atención de un incidente; el intento con clave incorrecta no creó tablas y el destino no vacío fue rechazado. Esta prueba no acredita que opere una tarea diaria o que exista evidencia de 24 horas en infraestructura real.
 
 ## RNF05 · Disponibilidad
 

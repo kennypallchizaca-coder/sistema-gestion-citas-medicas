@@ -41,12 +41,12 @@ Revisión de cierre del PR #14. La auditoría inicial se conserva en el historia
 | --- | --- | --- |
 | RNF01 | Evidencia en pruebas de API | Autenticación 401/403, roles, revocación al desactivar o cambiar contraseña y aislamiento de datos clínicos. |
 | RNF02 | Parcial | Contraseñas de Django, HTTPS obligatorio y secretos propios en modo producción. PostgreSQL remoto exige certificado verificable. Falta validar la instancia remota real. |
-| RNF03 | Medición local pendiente de incorporar | Protocolo reproducible para 20 usuarios, 10 000 citas y 10 minutos. Véase [guía de carga](../scripts/RNF03.md). |
+| RNF03 | Cumple en laboratorio | [Medición de cierre](evidencias/rnf03-cierre.json): 20 usuarios, 10 000 citas y 10 minutos; 99,342 % de respuestas en ≤ 2 s, sin errores. RF11: 99,177 %. Véase [guía de carga](../scripts/RNF03.md). |
 | RNF04 | Demostrado en laboratorio | Se cifró/restauró una base ficticia en PostgreSQL 17; se rechazaron una clave errónea y un destino no vacío. Frecuencia diaria y pérdida real ≤ 24 h requieren operación. |
 | RNF05 | Sin medir | El 99 % mensual requiere un periodo real de observación de un servicio desplegado en horario. El protocolo está documentado. |
 | RNF06 | Sin medir | El objetivo de al menos 4 de 5 personas en ≤ 3 min requiere personal de Recepción tras inducción de 15 min. El guion y la hoja de registro están documentados. |
 | RNF07 | Evidencia | Pruebas de solapamiento de Agenda, contabilización concurrente e idempotente y rollback de egresos en PostgreSQL. |
-| RNF08 | Validación en laboratorio | Guion reproducible de Swagger en Chromium y Firefox con datos ficticios. No equivale a comprobar una interfaz de pacientes, que no pertenece a este backend. |
+| RNF08 | Validación en laboratorio | [Prueba de Swagger en Google Chrome for Testing y Firefox](evidencias/rnf08.json) a 1440 × 900, diez operaciones HTTP en cada navegador con datos ficticios. No equivale a comprobar una interfaz de pacientes, que no pertenece a este backend. |
 
 ## Diseño y colaboración
 
@@ -59,6 +59,6 @@ Revisión de cierre del PR #14. La auditoría inicial se conserva en el historia
 
 ## Evidencia para presentar
 
-- [Guía de presentación](GUIA_DE_PRESENTACION.md): pasos de demostración y commits por integrante.
+- [Resultados de verificación](evidencias/VERIFICACION_CIERRE.md) y [guía de presentación](GUIA_DE_PRESENTACION.md): pasos de demostración y commits por integrante.
 - [Operación y aceptación](OPERACION_Y_ACEPTACION.md): TLS, recuperación, disponibilidad y prueba con Recepción.
 - Las pruebas o mediciones no realizadas se mantienen como tales. El proyecto corresponde al backend T02.03; no implica validación institucional o producción.

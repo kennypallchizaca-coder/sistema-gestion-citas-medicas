@@ -1,0 +1,69 @@
+{
+  "requisito": "RNF03",
+  "commit": "c85583a6aee6e429fb96606b62a648c0263d95d1",
+  "inicio_utc": "2026-12-20T01:07:25.312744+00:00",
+  "fin_utc": "2026-12-20T01:17:26.213517+00:00",
+  "entorno": {
+    "servidor": "Gunicorn 4 procesos × 8 hilos (loopback)",
+    "postgresql_version_num": 170012,
+    "python": "3.12.16",
+    "sistema": "Linux-6.18.64-x86_64-with-glibc2.41"
+  },
+  "usuarios_concurrentes": 20,
+  "citas_iniciales": 10000,
+  "citas_finales": 11200,
+  "segundos_objetivo": 600,
+  "segundos_medidos_minimo": 600.0,
+  "carga": "1 solicitud/s por sesión, bucle cerrado; 80% RF11, 10% disponibilidad, 10% reservas.",
+  "total": {
+    "solicitudes": 12000,
+    "errores": 0,
+    "respuestas_validas_hasta_2s": 11921,
+    "porcentaje_hasta_2s": 99.342,
+    "p95_ms": 1124.3,
+    "max_ms": 3657.2,
+    "estados": {
+      "201": 1200,
+      "200": 10800
+    }
+  },
+  "por_operacion": {
+    "consulta_RF11": {
+      "solicitudes": 9600,
+      "errores": 0,
+      "respuestas_validas_hasta_2s": 9521,
+      "porcentaje_hasta_2s": 99.177,
+      "p95_ms": 1224.0,
+      "max_ms": 3657.2,
+      "estados": {
+        "200": 9600
+      }
+    },
+    "disponibilidad": {
+      "solicitudes": 1200,
+      "errores": 0,
+      "respuestas_validas_hasta_2s": 1200,
+      "porcentaje_hasta_2s": 100.0,
+      "p95_ms": 416.0,
+      "max_ms": 1181.5,
+      "estados": {
+        "200": 1200
+      }
+    },
+    "reserva": {
+      "solicitudes": 1200,
+      "errores": 0,
+      "respuestas_validas_hasta_2s": 1200,
+      "porcentaje_hasta_2s": 100.0,
+      "p95_ms": 764.0,
+      "max_ms": 1864.5,
+      "estados": {
+        "201": 1200
+      }
+    }
+  },
+  "cumple_criterio_local": true,
+  "alcance": "Aplicación y carga en la misma máquina, datos ficticios, sin red externa o infraestructura institucional.",
+  "revision_backend_github": "9e01339f9f9b00ec0f37d0c5cd853ffc9f8f5d53",
+  "alcance_equivalencia": "De la revisión medida a 0c2bb2b no cambiaron Agenda, Registros, Núcleo, configuración ni dependencias. Cambiaron reportes de Caja, el contrato OpenAPI y la documentación; la prueba no usa los reportes."
+}

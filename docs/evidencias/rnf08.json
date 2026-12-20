@@ -1,0 +1,67 @@
+{
+  "rnf": "RNF08",
+  "git_commit": "f531e25887671aeaf45f30c01e6eb1e92a0ab0df",
+  "tool": "Swagger UI de drf-spectacular, interacciones en navegador vía Playwright",
+  "swagger_assets": "Mismos archivos de Swagger UI, servidos localmente desde drf-spectacular-sidecar para no depender de un CDN",
+  "viewport_solicitado": [
+    1440,
+    900
+  ],
+  "navegadores": [
+    {
+      "engine": "chromium",
+      "version": "151.0.7922.34",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36"
+      },
+      "http_status": {
+        "inicio_recepcion": 200,
+        "alta_paciente": 201,
+        "alta_receptor": 201,
+        "reserva_cita": 201,
+        "consulta_cedula": 200,
+        "inicio_caja": 200,
+        "borrador_comprobante": 201,
+        "confirmacion_comprobante": 200,
+        "resumen_caja": 200,
+        "exportacion_pdf": 200
+      },
+      "pdf": {
+        "type": "application/pdf",
+        "includes_receipt": true
+      },
+      "producto": "Google Chrome for Testing (headless shell)"
+    },
+    {
+      "engine": "firefox",
+      "version": "153.0",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "browser": "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0"
+      },
+      "http_status": {
+        "inicio_recepcion": 200,
+        "alta_paciente": 201,
+        "alta_receptor": 201,
+        "reserva_cita": 201,
+        "consulta_cedula": 200,
+        "inicio_caja": 200,
+        "borrador_comprobante": 201,
+        "confirmacion_comprobante": 200,
+        "resumen_caja": 200,
+        "exportacion_pdf": 200
+      },
+      "pdf": {
+        "type": "application/pdf",
+        "includes_receipt": true
+      },
+      "producto": "Firefox"
+    }
+  ],
+  "errores": [],
+  "revision_equivalente_github": "0c2bb2b446bf6e322a90725882cef6906180da42",
+  "tipo_datos": "Base PostgreSQL 17 local y desechable con datos ficticios."
+}

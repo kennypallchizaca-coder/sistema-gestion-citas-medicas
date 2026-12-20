@@ -1,0 +1,68 @@
+{
+  "requisito": "RNF03",
+  "commit": "e276d9e275b2ca9243e85fddc48ed4fd9ff5fcb1",
+  "inicio_utc": "2026-12-20T01:02:02.354097+00:00",
+  "fin_utc": "2026-12-20T01:12:03.396235+00:00",
+  "entorno": {
+    "servidor": "Gunicorn 4 procesos × 8 hilos (loopback)",
+    "postgresql_version_num": 170012,
+    "python": "3.12.16",
+    "sistema": "Linux-6.18.64-x86_64-with-glibc2.41"
+  },
+  "usuarios_concurrentes": 20,
+  "citas_iniciales": 10000,
+  "citas_finales": 11200,
+  "segundos_objetivo": 600,
+  "segundos_medidos_minimo": 600.0,
+  "carga": "1 solicitud/s por sesión, bucle cerrado; 80% RF11, 10% disponibilidad, 10% reservas.",
+  "total": {
+    "solicitudes": 12000,
+    "errores": 0,
+    "respuestas_validas_hasta_2s": 11947,
+    "porcentaje_hasta_2s": 99.558,
+    "p95_ms": 1043.1,
+    "max_ms": 3581.0,
+    "estados": {
+      "201": 1200,
+      "200": 10800
+    }
+  },
+  "por_operacion": {
+    "consulta_RF11": {
+      "solicitudes": 9600,
+      "errores": 0,
+      "respuestas_validas_hasta_2s": 9549,
+      "porcentaje_hasta_2s": 99.469,
+      "p95_ms": 1136.8,
+      "max_ms": 3581.0,
+      "estados": {
+        "200": 9600
+      }
+    },
+    "disponibilidad": {
+      "solicitudes": 1200,
+      "errores": 0,
+      "respuestas_validas_hasta_2s": 1200,
+      "porcentaje_hasta_2s": 100.0,
+      "p95_ms": 392.0,
+      "max_ms": 747.9,
+      "estados": {
+        "200": 1200
+      }
+    },
+    "reserva": {
+      "solicitudes": 1200,
+      "errores": 0,
+      "respuestas_validas_hasta_2s": 1198,
+      "porcentaje_hasta_2s": 99.833,
+      "p95_ms": 894.5,
+      "max_ms": 2136.8,
+      "estados": {
+        "201": 1200
+      }
+    }
+  },
+  "cumple_criterio_local": true,
+  "alcance": "Aplicación y carga en la misma máquina, datos ficticios, sin red externa o infraestructura institucional.",
+  "revision_backend_github": "906d33bbd3a2e41940fb1af137aa6a7b57ccaf6b"
+}
