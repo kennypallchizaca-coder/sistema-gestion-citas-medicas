@@ -1,3 +1,5 @@
+from zoneinfo import ZoneInfo
+
 from django.db import transaction
 from rest_framework.exceptions import NotFound, ValidationError
 from core import repositories as core_repo
@@ -83,6 +85,17 @@ def eliminar_disponibilidad(actor, pk):
     core_repo.audit(actor, 'DISPONIBILIDAD_ELIMINADA', 'disponibilidad', pk, {'anterior': anterior})
 
 
+def _validar_horario_general(parametro, inicio, fin):
+    if parametro.opening_time is None:
+        return
+    zona=ZoneInfo(parametro.timezone_name)
+    inicio=inicio.astimezone(zona)
+    fin=fin.astimezone(zona)
+    if (inicio.date() != fin.date() or inicio.time() < parametro.opening_time
+            or fin.time() > parametro.closing_time):
+        raise ValidationError({'inicio': 'La cita debe estar dentro del horario general del consultorio.'})
+
+
 class ConflictoCita(Exception):
     pass
 
@@ -99,12 +112,14 @@ def reservar_cita(actor, data):
             paciente = repo.paciente_por_id(data['paciente'])
             if paciente is None:
                 raise ValidationError({'paciente': 'Paciente inexistente.'})
-            duracion = core_repo.lock_parameter().duration_minutes
+            parametro = core_repo.lock_parameter()
+            duracion = parametro.duration_minutes
             inicio = data['inicio']
             try:
                 fin = inicio + timedelta(minutes=duracion)
             except OverflowError:
                 raise ValidationError({'inicio': 'La fecha excede el rango permitido.'})
+            _validar_horario_general(parametro, inicio, fin)
             if not repo.cubre_atencion(medico.pk, inicio, fin):
                 raise ValidationError({'inicio': 'La cita debe estar contenida en un intervalo de atención.'})
             if repo.existe_bloqueo(medico.pk, inicio, fin):
@@ -161,6 +176,7 @@ def reprogramar_cita(actor, pk, data):
                     fin = inicio + timedelta(minutes=cita.duracion_minutos)
                 except OverflowError:
                     raise ValidationError({'inicio': 'La fecha excede el rango permitido.'})
+                _validar_horario_general(core_repo.lock_parameter(), inicio, fin)
                 if not repo.cubre_atencion(medico.pk, inicio, fin):
                     raise ValidationError({'inicio': 'La cita debe estar contenida en un intervalo de atención.'})
                 if repo.existe_bloqueo(medico.pk, inicio, fin):

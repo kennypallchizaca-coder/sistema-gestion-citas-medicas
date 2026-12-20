@@ -1,3 +1,4 @@
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from rest_framework import serializers
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from .models import Profile
@@ -22,6 +23,27 @@ class UserInput(serializers.Serializer):
     role=serializers.ChoiceField(choices=Profile.Role.choices)
 class ParameterSerializer(serializers.Serializer):
     duration_minutes=serializers.IntegerField(min_value=1)
+    opening_time=serializers.TimeField(required=False,allow_null=True)
+    closing_time=serializers.TimeField(required=False,allow_null=True)
+    currency=serializers.RegexField(r'^[A-Z]{3}$',max_length=3,required=False)
+    timezone_name=serializers.CharField(max_length=64,required=False)
+
+    def validate_timezone_name(self,value):
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise serializers.ValidationError('Use una zona horaria IANA válida.')
+        return value
+
+    def validate(self,data):
+        if ('opening_time' in data) != ('closing_time' in data):
+            raise serializers.ValidationError('Envíe juntas las horas de apertura y cierre.')
+        if 'opening_time' in data:
+            opening,closing=data['opening_time'],data['closing_time']
+            if (opening is None)!=(closing is None) or (opening is not None and opening>=closing):
+                raise serializers.ValidationError('El horario debe indicar apertura anterior al cierre.')
+        return data
+
 class AuditSerializer(serializers.Serializer):
     id=serializers.IntegerField()
     actor_id=serializers.IntegerField(allow_null=True)

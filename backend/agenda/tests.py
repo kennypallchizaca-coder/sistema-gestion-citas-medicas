@@ -152,6 +152,19 @@ class ReservaAPITests(TestCase):
     def autenticar(self):
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
 
+    def test_reserva_respeta_horario_general_en_zona_configurada(self):
+        from datetime import datetime, time, timezone as utc
+        from core.models import Parameter
+        self.autenticar()
+        Parameter.objects.filter(pk=1).update(opening_time=time(8), closing_time=time(17),
+                                              timezone_name='America/Guayaquil')
+        inicio = datetime(2028, 3, 12, 12, 30, tzinfo=utc.utc)
+        Disponibilidad.objects.all().update(inicio=inicio, fin=inicio+timedelta(hours=3))
+        fuera = self.client.post(self.url, dict(self.datos, inicio=inicio.isoformat()), format='json')
+        self.assertEqual(fuera.status_code, 400, fuera.data)
+        dentro = self.client.post(self.url, dict(self.datos, inicio=(inicio+timedelta(minutes=30)).isoformat()), format='json')
+        self.assertEqual(dentro.status_code, 201, dentro.data)
+
     def test_reserva_y_auditoria(self):
         self.assertEqual(self.client.post(self.url, self.datos, format='json').status_code, 401)
         self.autenticar()
@@ -283,6 +296,19 @@ class CambiosCitaAPITests(TestCase):
 
     def auth(self):
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
+
+    def test_reprogramar_fuera_de_horario_no_altera_cita_original(self):
+        from datetime import datetime, time, timezone as utc
+        from core.models import Parameter
+        self.auth()
+        Parameter.objects.update_or_create(pk=1, defaults={'opening_time':time(8), 'closing_time':time(17),
+                                                         'timezone_name':'America/Guayaquil'})
+        destino = datetime(2028, 3, 12, 21, 45, tzinfo=utc.utc)
+        Disponibilidad.objects.all().update(inicio=destino, fin=destino+timedelta(hours=1))
+        respuesta = self.client.post(self.reprogramar, dict(self.datos, inicio=destino.isoformat()), format='json')
+        self.assertEqual(respuesta.status_code, 400, respuesta.data)
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.inicio, self.inicio)
 
     def test_reprogramar_conserva_id_duracion_y_audita(self):
         self.auth()

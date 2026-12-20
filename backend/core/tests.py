@@ -86,3 +86,30 @@ class SecurityTests(APITestCase):
     def test_unknown_user(self):
         self.client.force_authenticate(self.admin)
         self.assertEqual(self.client.get('/api/users/999999/').status_code,404)
+
+    def test_complete_parameter_payload_is_persisted_and_audited(self):
+        self.client.force_authenticate(self.admin)
+        data = {"duration_minutes": 40, "opening_time": "08:00", "closing_time": "17:30",
+                "currency": "USD", "timezone_name": "America/Guayaquil"}
+        response = self.client.put("/api/parameters/", data, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        stored = self.client.get("/api/parameters/").data
+        self.assertEqual(stored["closing_time"], "17:30:00")
+        self.assertEqual(stored["timezone_name"], data["timezone_name"])
+        self.assertEqual(AuditEvent.objects.first().details["changes"]["closing_time"]["after"], "17:30:00")
+
+    def test_parameter_rejects_reversed_hours_and_nonexistent_time_zone(self):
+        self.client.force_authenticate(self.admin)
+        base = {"duration_minutes": 40, "opening_time": "08:00", "closing_time": "17:30",
+                "currency": "USD", "timezone_name": "America/Guayaquil"}
+        for invalid in ({"closing_time": "07:00"}, {"timezone_name": "Invalid/Example"}, {"currency": "us"}):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(self.client.put("/api/parameters/", base | invalid, format="json").status_code, 400)
+
+    def test_contabilidad_can_be_assigned_but_not_administer_users(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post("/api/users/", {"username": "contador", "password": "Example-password-587!",
+                                                   "role": "ACCOUNTING"}, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.client.force_authenticate(get_user_model().objects.get(username="contador"))
+        self.assertEqual(self.client.get("/api/users/").status_code, 403)

@@ -42,14 +42,27 @@ def save_user(actor,data,pk=None):
 
 def get_parameter(): return repo.parameter()
 @transaction.atomic
-def change_parameter(actor,minutes):
-    if minutes<=0: raise ValidationError({'duration_minutes':'Debe ser positiva.'})
+def change_parameter(actor,duration_minutes,**settings):
+    if duration_minutes<=0: raise ValidationError({'duration_minutes':'Debe ser positiva.'})
     value=repo.lock_parameter()
     previous=value.duration_minutes
-    value.duration_minutes=minutes
+    value.duration_minutes=duration_minutes
+    changes={}
+    for field,new_value in settings.items():
+        original=getattr(value,field)
+        if original!=new_value:
+            changes[field]={'before': _audit_value(original), 'after': _audit_value(new_value)}
+            setattr(value,field,new_value)
     value.save()
-    repo.audit(actor,'PARAMETER_UPDATED','parameter',value.pk,{'before':previous,'after':minutes})
+    details={'before':previous,'after':duration_minutes}
+    if changes:
+        details['changes']=changes
+    repo.audit(actor,'PARAMETER_UPDATED','parameter',value.pk,details)
     return value
+
+
+def _audit_value(value):
+    return value.isoformat() if hasattr(value,'isoformat') else value
 
 def audit_events(filters):
     result=repo.events()
