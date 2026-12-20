@@ -11,7 +11,7 @@ def comprobantes_pdf(reporte,filtros):
     aplicados=', '.join(f'{k}: {v}' for k,v in filtros.items() if v) or 'ninguno'
     filas=[['Número','Fecha','Receptor','Paciente','Forma de pago','Estado','Total USD']]
     for c in reporte['comprobantes']:
-        filas.append([c.numero,c.fecha.isoformat(),Paragraph(escape(f'{c.receptor_razon_social} ({c.receptor_identificacion})'),celda),
+        filas.append([c.numero,(c.fecha.isoformat() if c.fecha else '—'),Paragraph(escape(f'{c.receptor_razon_social} ({c.receptor_identificacion})'),celda),
             Paragraph(escape(c.paciente_nombres),celda),c.forma_pago,c.estado,f'{c.total:.2f}'])
     tabla=Table(filas,colWidths=[70,58,200,160,90,72,66],repeatRows=1)
     tabla.setStyle(TableStyle([('FONTSIZE',(0,0),(-1,-1),8),('FONTNAME',(0,0),(-1,0),'Helvetica-Bold'),

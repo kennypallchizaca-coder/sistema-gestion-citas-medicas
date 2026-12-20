@@ -1,14 +1,20 @@
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from .models import CuentaContable, ReglaContable, Comprobante, DetalleComprobante, Movimiento, Asiento, LineaAsiento
 
 def cuentas(): return CuentaContable.objects.order_by('codigo')
 def cuenta_by_id(pk): return cuentas().get(pk=pk)
 def locked_cuenta(pk): return CuentaContable.objects.select_for_update().get(pk=pk)
 
-def reglas(): return ReglaContable.objects.select_related('cuenta_debe','cuenta_haber').order_by('concepto','forma_pago')
+def cuenta_en_regla_activa(pk):
+    return ReglaContable.objects.filter(Q(cuenta_debe_id=pk)|Q(cuenta_haber_id=pk),activa=True).exists()
+
+def cuentas_bloqueadas(ids):
+    return {c.pk:c for c in CuentaContable.objects.select_for_update().filter(pk__in=ids).order_by('pk')}
+
+def reglas(): return ReglaContable.objects.select_related('cuenta_debe','cuenta_haber').order_by('concepto','forma_pago','tipo')
 def locked_regla(pk): return ReglaContable.objects.select_for_update().get(pk=pk)
-def reglas_vigentes(forma_pago,conceptos):
-    qs=reglas().filter(forma_pago=forma_pago,concepto__in=conceptos,activa=True,cuenta_debe__activa=True,cuenta_haber__activa=True)
+def reglas_vigentes(forma_pago,conceptos,tipo):
+    qs=reglas().select_for_update(of=('self',)).filter(tipo=tipo,forma_pago=forma_pago,concepto__in=conceptos,activa=True,cuenta_debe__activa=True,cuenta_haber__activa=True)
     return {r.concepto:r for r in qs}
 
 def comprobantes(): return Comprobante.objects.prefetch_related('detalles').order_by('id')

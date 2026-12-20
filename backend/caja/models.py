@@ -20,7 +20,12 @@ class CuentaContable(models.Model):
     tipo=models.CharField(max_length=12,choices=Tipo.choices)
     activa=models.BooleanField(default=True)
 
+class TipoOperacion(models.TextChoices):
+    INGRESO='INGRESO','Ingreso'
+    EGRESO='EGRESO','Egreso'
+
 class ReglaContable(models.Model):
+    tipo=models.CharField(max_length=8,choices=TipoOperacion.choices,default=TipoOperacion.INGRESO)
     concepto=models.CharField(max_length=30)
     forma_pago=models.CharField(max_length=16,choices=FormaPago.choices)
     descripcion=models.CharField(max_length=200)
@@ -29,7 +34,7 @@ class ReglaContable(models.Model):
     activa=models.BooleanField(default=True)
     class Meta:
         constraints=[
-            models.UniqueConstraint(fields=['concepto','forma_pago'],name='regla_concepto_forma_unica'),
+            models.UniqueConstraint(fields=['tipo','concepto','forma_pago'],name='regla_concepto_forma_unica'),
             models.CheckConstraint(condition=~models.Q(cuenta_debe=models.F('cuenta_haber')),name='regla_cuentas_distintas'),
         ]
 
@@ -38,10 +43,12 @@ class Comprobante(models.Model):
         BORRADOR='BORRADOR','Borrador'
         CONFIRMADO='CONFIRMADO','Confirmado'
         ANULADO='ANULADO','Anulado'
+    tipo=models.CharField(max_length=8,choices=TipoOperacion.choices,default=TipoOperacion.INGRESO)
+    beneficiario=models.CharField(max_length=200,blank=True)
     clave_idempotencia=models.CharField(max_length=64,unique=True)
     huella=models.CharField(max_length=64)
-    paciente=models.ForeignKey('registros.Paciente',on_delete=models.PROTECT,related_name='comprobantes')
-    receptor=models.ForeignKey('registros.Receptor',on_delete=models.PROTECT,related_name='comprobantes')
+    paciente=models.ForeignKey('registros.Paciente',on_delete=models.PROTECT,related_name='comprobantes',null=True,blank=True)
+    receptor=models.ForeignKey('registros.Receptor',on_delete=models.PROTECT,related_name='comprobantes',null=True,blank=True)
     # Copia de los datos al emitir: registros permite corregirlos después.
     paciente_nombres=models.CharField(max_length=150)
     receptor_razon_social=models.CharField(max_length=200)
@@ -57,24 +64,37 @@ class Comprobante(models.Model):
     class Meta:
         indexes=[models.Index(fields=['fecha','estado'],name='comprobante_fecha_estado')]
         constraints=[
+            models.CheckConstraint(condition=(
+                models.Q(tipo=TipoOperacion.INGRESO,paciente__isnull=False,receptor__isnull=False,beneficiario='') |
+                (models.Q(tipo=TipoOperacion.EGRESO,paciente__isnull=True,receptor__isnull=True)&~models.Q(beneficiario=''))
+            ),name='comprobante_partes_segun_tipo'),
             models.CheckConstraint(condition=models.Q(total__gt=0),name='comprobante_total_positivo'),
             models.CheckConstraint(condition=models.Q(estado='BORRADOR',fecha__isnull=True)|(~models.Q(estado='BORRADOR')&models.Q(fecha__isnull=False)),name='comprobante_fecha_segun_estado'),
         ]
     @property
-    def numero(self): return f'CMP-{self.pk:06d}'
+    def numero(self):
+        prefijo='EGR' if self.tipo==TipoOperacion.EGRESO else 'CMP'
+        return f'{prefijo}-{self.pk:06d}'
 
 class DetalleComprobante(models.Model):
     comprobante=models.ForeignKey(Comprobante,on_delete=models.CASCADE,related_name='detalles')
     concepto=models.CharField(max_length=30)
     descripcion=models.CharField(max_length=200)
+    cantidad=models.PositiveIntegerField(default=1)
+    precio_unitario=_dinero()
     valor=_dinero()
     class Meta:
         ordering=['id']
-        constraints=[models.CheckConstraint(condition=models.Q(valor__gt=0),name='detalle_valor_positivo')]
+        constraints=[
+            models.CheckConstraint(condition=models.Q(valor__gt=0),name='detalle_valor_positivo'),
+            models.CheckConstraint(condition=models.Q(cantidad__gt=0,precio_unitario__gt=0),name='detalle_cantidad_precio_positivos'),
+            models.CheckConstraint(condition=models.Q(valor=models.F('cantidad')*models.F('precio_unitario')),name='detalle_valor_segun_cantidad_precio'),
+        ]
 
 class Movimiento(models.Model):
     class Tipo(models.TextChoices):
         INGRESO='INGRESO','Ingreso'
+        EGRESO='EGRESO','Egreso'
         REVERSO='REVERSO','Reverso'
     comprobante=models.ForeignKey(Comprobante,on_delete=models.PROTECT,related_name='movimientos')
     tipo=models.CharField(max_length=8,choices=Tipo.choices)

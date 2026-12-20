@@ -7,7 +7,7 @@ from rest_framework.exceptions import APIException, ValidationError, NotFound
 from core import repositories as core_repo
 from registros import services as registros
 from . import repositories as repo
-from .models import Comprobante, Movimiento
+from .models import Comprobante, Movimiento, TipoOperacion
 
 CERO=Decimal('0.00')
 
@@ -33,6 +33,8 @@ def guardar_cuenta(actor,data,pk=None):
         try: cuenta=repo.locked_cuenta(pk)
         except repo.CuentaContable.DoesNotExist: raise NotFound('Cuenta inexistente.')
     else: cuenta=repo.CuentaContable()
+    if pk and data.get('activa') is False and repo.cuenta_en_regla_activa(cuenta.pk):
+        raise Conflicto('No se puede desactivar una cuenta usada por una regla activa.')
     for campo,valor in data.items(): setattr(cuenta,campo,valor)
     _guardar(cuenta,'codigo','Ya existe una cuenta con ese código.')
     core_repo.audit(actor,'CUENTA_ACTUALIZADA' if pk else 'CUENTA_CREADA','cuenta_contable',cuenta.pk,{'campos':sorted(data.keys())})
@@ -49,30 +51,48 @@ def guardar_regla(actor,data,pk=None):
     for campo,valor in data.items(): setattr(regla,campo,valor)
     if regla.cuenta_debe_id==regla.cuenta_haber_id:
         raise ValidationError({'cuenta_haber_id':'Las cuentas del debe y del haber deben ser distintas.'})
-    if regla.activa and not (regla.cuenta_debe.activa and regla.cuenta_haber.activa):
+    cuentas=repo.cuentas_bloqueadas([regla.cuenta_debe_id,regla.cuenta_haber_id])
+    debe=cuentas[regla.cuenta_debe_id]; haber=cuentas[regla.cuenta_haber_id]
+    if regla.activa and not (debe.activa and haber.activa):
         raise ValidationError({'detail':'Una regla activa requiere cuentas activas.'})
-    if regla.cuenta_haber.tipo!='INGRESO':
-        raise ValidationError({'cuenta_haber_id':'La cuenta del haber debe ser de tipo INGRESO.'})
-    _guardar(regla,'concepto','Ya existe una regla para ese concepto y forma de pago.')
+    if regla.tipo==TipoOperacion.INGRESO:
+        if haber.tipo!='INGRESO':
+            raise ValidationError({'cuenta_haber_id':'La cuenta del haber debe ser de tipo INGRESO.'})
+        if debe.tipo!='ACTIVO':
+            raise ValidationError({'cuenta_debe_id':'La cuenta del debe debe ser de tipo ACTIVO.'})
+    else:
+        if debe.tipo!='GASTO':
+            raise ValidationError({'cuenta_debe_id':'La cuenta del debe debe ser de tipo GASTO.'})
+        if haber.tipo!='ACTIVO':
+            raise ValidationError({'cuenta_haber_id':'La cuenta del haber debe ser de tipo ACTIVO.'})
+    _guardar(regla,'concepto','Ya existe una regla para ese tipo, concepto y forma de pago.')
     core_repo.audit(actor,'REGLA_ACTUALIZADA' if pk else 'REGLA_CREADA','regla_contable',regla.pk,{'campos':sorted(data.keys())})
     return regla
 
 # Comprobantes (RF17)
-def _huella(data):
-    canonico=[data['paciente_id'],data['receptor_id'],data['forma_pago'],
-        [[d['concepto'],d.get('descripcion',''),str(d['valor'].quantize(CERO))] for d in data['detalles']]]
+def _huella(data,tipo):
+    detalles=[]
+    for d in data['detalles']:
+        detalle=[d['concepto'],d.get('descripcion',''),str(d['valor'].quantize(CERO))]
+        if d['cantidad']!=1: detalle.extend([d['cantidad'],str(d['precio_unitario'].quantize(CERO))])
+        detalles.append(detalle)
+    # Conserva la huella histórica de ingresos cargados con un importe único por línea.
+    if tipo==TipoOperacion.INGRESO:
+        canonico=[data['paciente_id'],data['receptor_id'],data['forma_pago'],detalles]
+    else:
+        canonico=[tipo,data['beneficiario'],data['forma_pago'],detalles]
     return hashlib.sha256(json.dumps(canonico).encode()).hexdigest()
 
 def _repetido(comprobante,huella):
     if comprobante.huella!=huella: raise Conflicto('La clave de idempotencia ya se usó con otros datos.')
     return comprobante,False
 
-def crear_comprobante(actor,data):
+def crear_comprobante(actor,data,tipo=TipoOperacion.INGRESO):
     """Devuelve (comprobante, creado). Repetir la misma clave con los mismos datos no crea otro."""
-    huella=_huella(data)
+    huella=_huella(data,tipo)
     existente=repo.comprobante_por_clave(data['clave_idempotencia'])
     if existente: return _repetido(existente,huella)
-    try: return _nuevo_comprobante(actor,data,huella),True
+    try: return _nuevo_comprobante(actor,data,huella,tipo),True
     except IntegrityError:
         # Otra solicitud simultánea ganó con la misma clave.
         existente=repo.comprobante_por_clave(data['clave_idempotencia'])
@@ -80,25 +100,37 @@ def crear_comprobante(actor,data):
         return _repetido(existente,huella)
 
 @transaction.atomic
-def _nuevo_comprobante(actor,data,huella):
-    try: paciente=registros.obtener_paciente(data['paciente_id'])
-    except NotFound: raise ValidationError({'paciente_id':'Paciente inexistente.'})
-    receptor=registros.listar_receptores(paciente.pk).filter(pk=data['receptor_id']).first()
-    if receptor is None: raise ValidationError({'receptor_id':'El receptor no existe o no pertenece al paciente.'})
-    detalles=[{'concepto':d['concepto'],'descripcion':d.get('descripcion') or d['concepto'],'valor':d['valor']} for d in data['detalles']]
+def _nuevo_comprobante(actor,data,huella,tipo):
+    partes={'paciente_nombres':'','receptor_razon_social':'','receptor_identificacion':'','receptor_direccion':''}
+    if tipo==TipoOperacion.INGRESO:
+        try: paciente=registros.obtener_paciente(data['paciente_id'])
+        except NotFound: raise ValidationError({'paciente_id':'Paciente inexistente.'})
+        receptor=registros.listar_receptores(paciente.pk).filter(pk=data['receptor_id']).first()
+        if receptor is None: raise ValidationError({'receptor_id':'El receptor no existe o no pertenece al paciente.'})
+        partes.update(paciente=paciente,receptor=receptor,paciente_nombres=paciente.nombres,
+            receptor_razon_social=receptor.razon_social,receptor_identificacion=receptor.identificacion,
+            receptor_direccion=receptor.direccion)
+    else: partes['beneficiario']=data['beneficiario']
+    detalles=[{**d,'descripcion':d.get('descripcion') or d['concepto']} for d in data['detalles']]
     comprobante=repo.crear_comprobante(detalles,clave_idempotencia=data['clave_idempotencia'],huella=huella,
-        paciente=paciente,receptor=receptor,paciente_nombres=paciente.nombres,receptor_razon_social=receptor.razon_social,
-        receptor_identificacion=receptor.identificacion,receptor_direccion=receptor.direccion,forma_pago=data['forma_pago'],
-        total=sum((d['valor'] for d in detalles),CERO),creado_por=actor)
-    core_repo.audit(actor,'COMPROBANTE_CREADO','comprobante',comprobante.pk,{'total':str(comprobante.total)})
-    return repo.comprobante_by_id(comprobante.pk)
+        tipo=tipo,forma_pago=data['forma_pago'],total=sum((d['valor'] for d in detalles),CERO),creado_por=actor,**partes)
+    _auditar_comprobante(actor,comprobante,'CREADO')
+    return obtener_comprobante(comprobante.pk,tipo)
 
-def obtener_comprobante(pk):
-    try: return repo.comprobante_by_id(pk)
+def _auditar_comprobante(actor,comprobante,event,**detalles):
+    entidad='egreso' if comprobante.tipo==TipoOperacion.EGRESO else 'comprobante'
+    core_repo.audit(actor,f'{entidad.upper()}_{event}',entidad,comprobante.pk,{'total':str(comprobante.total),**detalles})
+
+def _validar_tipo(comprobante,tipo):
+    if comprobante.tipo!=tipo: raise NotFound('Comprobante inexistente.')
+    return comprobante
+
+def obtener_comprobante(pk,tipo=TipoOperacion.INGRESO):
+    try: return _validar_tipo(repo.comprobante_by_id(pk),tipo)
     except repo.Comprobante.DoesNotExist: raise NotFound('Comprobante inexistente.')
 
-def _bloqueado(pk):
-    try: return repo.locked_comprobante(pk)
+def _bloqueado(pk,tipo):
+    try: return _validar_tipo(repo.locked_comprobante(pk),tipo)
     except repo.Comprobante.DoesNotExist: raise NotFound('Comprobante inexistente.')
 
 def _registrar(actor,comprobante,tipo,fecha,glosa,lineas,original=None):
@@ -111,12 +143,12 @@ def _registrar(actor,comprobante,tipo,fecha,glosa,lineas,original=None):
 
 # Confirmación: movimiento de caja y asiento (RF18, RF19, RNF07)
 @transaction.atomic
-def confirmar_comprobante(actor,pk):
-    comprobante=_bloqueado(pk)
-    if comprobante.estado==Comprobante.Estado.CONFIRMADO: return obtener_comprobante(pk)
+def confirmar_comprobante(actor,pk,tipo=TipoOperacion.INGRESO):
+    comprobante=_bloqueado(pk,tipo)
+    if comprobante.estado==Comprobante.Estado.CONFIRMADO: return obtener_comprobante(pk,tipo)
     if comprobante.estado==Comprobante.Estado.ANULADO: raise Conflicto('El comprobante está anulado.')
     detalles=repo.detalles(comprobante)
-    reglas=repo.reglas_vigentes(comprobante.forma_pago,[d.concepto for d in detalles])
+    reglas=repo.reglas_vigentes(comprobante.forma_pago,[d.concepto for d in detalles],tipo)
     faltan=sorted({d.concepto for d in detalles}-set(reglas))
     if faltan:
         raise ValidationError({'regla':f"No hay regla contable válida para {comprobante.forma_pago}: {', '.join(faltan)}."})
@@ -127,24 +159,24 @@ def confirmar_comprobante(actor,pk):
     comprobante.estado=Comprobante.Estado.CONFIRMADO
     comprobante.fecha=timezone.localdate()
     comprobante.save(update_fields=['estado','fecha'])
-    _registrar(actor,comprobante,Movimiento.Tipo.INGRESO,comprobante.fecha,f'Ingreso {comprobante.numero}',lineas)
-    core_repo.audit(actor,'COMPROBANTE_CONFIRMADO','comprobante',comprobante.pk,{'total':str(comprobante.total)})
-    return obtener_comprobante(pk)
+    _registrar(actor,comprobante,tipo,comprobante.fecha,f'{tipo.title()} {comprobante.numero}',lineas)
+    _auditar_comprobante(actor,comprobante,'CONFIRMADO')
+    return obtener_comprobante(pk,tipo)
 
 # Reverso (RF20): el original se conserva y se compensa con un asiento inverso.
 @transaction.atomic
-def reversar_comprobante(actor,pk,motivo):
-    comprobante=_bloqueado(pk)
+def reversar_comprobante(actor,pk,motivo,tipo=TipoOperacion.INGRESO):
+    comprobante=_bloqueado(pk,tipo)
     if comprobante.estado==Comprobante.Estado.ANULADO: raise Conflicto('El comprobante ya fue reversado.')
     if comprobante.estado!=Comprobante.Estado.CONFIRMADO: raise Conflicto('Solo se reversa un comprobante confirmado.')
-    original=repo.asiento_de(comprobante,Movimiento.Tipo.INGRESO)
+    original=repo.asiento_de(comprobante,tipo)
     lineas=[{'cuenta_id':l.cuenta_id,'debe':l.haber,'haber':l.debe} for l in repo.lineas(original)]
     comprobante.estado=Comprobante.Estado.ANULADO
     comprobante.motivo_anulacion=motivo
     comprobante.save(update_fields=['estado','motivo_anulacion'])
     _registrar(actor,comprobante,Movimiento.Tipo.REVERSO,timezone.localdate(),f'Reverso {comprobante.numero}: {motivo}'[:300],lineas,original)
-    core_repo.audit(actor,'COMPROBANTE_REVERSADO','comprobante',comprobante.pk,{'motivo':motivo,'total':str(comprobante.total)})
-    return obtener_comprobante(pk)
+    _auditar_comprobante(actor,comprobante,'REVERSADO',motivo=motivo)
+    return obtener_comprobante(pk,tipo)
 
 # Consultas y reportes (RF21, RF23). Los rangos de fecha son inclusivos.
 def _rango(queryset,filtros):
@@ -152,8 +184,8 @@ def _rango(queryset,filtros):
     if filtros.get('hasta'): queryset=queryset.filter(fecha__lte=filtros['hasta'])
     return queryset
 
-def listar_comprobantes(filtros):
-    queryset=_rango(repo.comprobantes(),filtros)
+def listar_comprobantes(filtros,tipo=TipoOperacion.INGRESO):
+    queryset=_rango(repo.comprobantes().filter(tipo=tipo),filtros)
     for campo in ['estado','forma_pago','paciente_id']:
         if filtros.get(campo): queryset=queryset.filter(**{campo:filtros[campo]})
     return queryset
@@ -174,8 +206,12 @@ def libro_diario(filtros):
 
 def _totales(movimientos):
     ingresos=repo.sumar(movimientos.filter(tipo=Movimiento.Tipo.INGRESO),'valor') or CERO
-    reversos=repo.sumar(movimientos.filter(tipo=Movimiento.Tipo.REVERSO),'valor') or CERO
-    return {'ingresos':ingresos,'reversos':reversos,'neto':ingresos-reversos}
+    egresos=repo.sumar(movimientos.filter(tipo=Movimiento.Tipo.EGRESO),'valor') or CERO
+    reversos=movimientos.filter(tipo=Movimiento.Tipo.REVERSO)
+    reversos_ingresos=repo.sumar(reversos.filter(comprobante__tipo=TipoOperacion.INGRESO),'valor') or CERO
+    reversos_egresos=repo.sumar(reversos.filter(comprobante__tipo=TipoOperacion.EGRESO),'valor') or CERO
+    return {'ingresos':ingresos,'egresos':egresos,'reversos':reversos_ingresos,'reversos_egresos':reversos_egresos,
+        'neto':ingresos-reversos_ingresos-egresos+reversos_egresos}
 
 def resumen(filtros):
     movimientos=listar_movimientos(filtros)
@@ -183,8 +219,15 @@ def resumen(filtros):
     return {**_totales(movimientos),'por_forma_pago':[{'forma_pago':f,**_totales(movimientos.filter(forma_pago=f))} for f in formas]}
 
 def reporte_comprobantes(filtros):
-    """Datos del PDF: comprobantes emitidos. El total neto excluye los anulados."""
-    comprobantes=list(listar_comprobantes(filtros).exclude(estado=Comprobante.Estado.BORRADOR))
+    """Filas idénticas al listado sin paginar; los borradores y anulados no suman al neto."""
+    comprobantes=list(listar_comprobantes(filtros))
     def total(*estados): return sum((c.total for c in comprobantes if c.estado in estados),CERO)
     confirmado,anulado=Comprobante.Estado.CONFIRMADO,Comprobante.Estado.ANULADO
     return {'comprobantes':comprobantes,'total_emitido':total(confirmado,anulado),'total_anulado':total(anulado),'total_neto':total(confirmado)}
+
+def auditar_exportacion_comprobantes(actor,filtros,cantidad):
+    # No guarda nombres, identificaciones, importes ni el filtro de paciente.
+    permitidos={k:str(v) for k,v in filtros.items() if k in {'desde','hasta','estado','forma_pago'}}
+    if 'paciente_id' in filtros: permitidos['por_paciente']=True
+    core_repo.audit(actor,'COMPROBANTES_PDF_EXPORTADO','reporte','comprobantes',
+        {'filtros':permitidos,'cantidad':cantidad})

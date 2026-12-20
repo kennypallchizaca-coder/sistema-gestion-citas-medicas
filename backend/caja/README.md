@@ -1,88 +1,40 @@
-# Módulo caja
+# Caja y contabilidad
 
-Responsable: Daniel Guanga. Issues [#8](https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas/issues/8) (G01-08) y [#9](https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas/issues/9) (G01-09).
+Este módulo administra el plan de cuentas, reglas, comprobantes de ingreso, egresos, movimientos, asientos y reportes. La API delega las validaciones de negocio a los servicios y el acceso a PostgreSQL a los repositorios. Los comprobantes de ingreso conservan vínculos con el paciente y su receptor en Registros.
 
-Plan de cuentas, reglas contables, comprobantes, movimientos, asientos, reversos, libro diario, resumen y exportación PDF. Sigue las capas de `core` y `registros`: `views.py` → `services.py` (reglas, transacción y auditoría) → `repositories.py`.
+## Puesta en marcha
 
-Depende del módulo `registros` (pacientes y receptores).
+Desde `backend/`, con el entorno configurado:
 
-## Arranque
-
-Desde `backend/`, después de `migrate` y `seed_demo`:
-
-```powershell
-python -m pip install -r requirements.txt   # incluye reportlab
-python manage.py seed_caja                  # cuentas y reglas ficticias
+```shell
+python manage.py migrate
+python manage.py seed_caja --con-egresos
 python manage.py test caja
 ```
 
-## Requisitos cubiertos
+La semilla genera solo cuentas y reglas de demostración. No crea cobros, egresos ni asientos.
 
-| Requisito | Qué se implementa | Pruebas |
-|---|---|---|
-| RF02 | Plan de cuentas y reglas contables por concepto y forma de pago | `CuentaReglaTests` |
-| RF17 | Comprobante en borrador con detalle, receptor del paciente y total calculado en el servidor | `ComprobanteTests` |
-| RF18, RF19 | Al confirmar se crean movimiento de caja y asiento cuadrado | `ComprobanteTests` |
-| RF20 | Un reverso por comprobante; el original se conserva | `ReversoTests` |
-| RF21 | Libro diario y resumen con rango inclusivo | `ReporteTests` |
-| RF23 | PDF de comprobantes con filtros y total neto sin anulados | `ReporteTests` |
-| RNF01 | 401 sin sesión y 403 sin permiso | `PermisoTests` |
-| RNF07 | Transacciones, restricciones en la base y concurrencia | `ComprobanteTests`, `ReversoTests`, `ConcurrenciaTests` |
+## Operaciones
 
-## Flujo
+- **Ingreso:** `POST /api/caja/comprobantes/`. Envía `paciente_id`, `receptor_id`, `clave_idempotencia`, `forma_pago` y `detalles`. Un detalle usa `concepto`, `cantidad` y `precio_unitario`; el servidor calcula su importe. El formato anterior, que solo envía `valor`, se interpreta como cantidad 1.
+- **Egreso:** `POST /api/caja/egresos/`. No requiere un paciente; recibe `beneficiario`, `clave_idempotencia`, `forma_pago` y `detalles`. Con las reglas de demostración se puede usar el concepto `MATERIALES` en efectivo o transferencia.
+- **Confirmación:** `POST …/{id}/confirmar/`. Un borrador no tiene efecto contable. La confirmación crea el movimiento y un asiento balanceado en una transacción; repetirla no duplica el asiento. Si falta una regla activa no cambia el estado.
+- **Reverso:** `POST …/{id}/reverso/` con `motivo`. Solo se permite sobre una operación confirmada. Crea un asiento inverso con las cuentas originales y conserva el original. Un segundo reverso devuelve 409.
+- **Idempotencia:** al repetir una clave de creación con la misma operación y contenido, se devuelve el registro existente (200). Los cambios de contenido o tipo con la misma clave devuelven 409.
 
-1. `POST /api/caja/comprobantes/` crea un **BORRADOR**. No tiene efecto contable.
-2. `POST /api/caja/comprobantes/{id}/confirmar/` busca una regla activa por cada concepto y la forma de pago, y crea movimiento y asiento en una sola transacción. Si falta una regla no se guarda nada.
-3. `POST /api/caja/comprobantes/{id}/reverso/` crea el movimiento y el asiento inverso con las mismas cuentas del original, y marca el comprobante **ANULADO**.
+## Plan de cuentas y accesos
 
-```json
-{"clave_idempotencia": "pago-001", "paciente_id": 1, "receptor_id": 1, "forma_pago": "EFECTIVO",
- "detalles": [{"concepto": "CONSULTA", "valor": "20.00"}, {"concepto": "PROCEDIMIENTO", "valor": "15.00"}]}
-```
+Una cuenta no se desactiva si está referida por una regla activa. Las reglas se distinguen por tipo, concepto y forma de pago. Una regla de ingreso carga el activo y abona ingresos; una regla de egreso carga un gasto y abona el activo utilizado para pagar. No se borran cuentas ni reglas.
 
-`clave_idempotencia` evita cobrar dos veces: repetirla con los mismos datos devuelve **200** con el comprobante existente; con otros datos, **409**. Repetir la confirmación devuelve **200** sin duplicar movimientos.
+Todos los endpoints requieren token. `ADMIN` administra cuentas y reglas; `ADMIN` y `CASHIER` operan Caja; `ACCOUNTING` consulta sin emitir, confirmar ni reversar. Los números `CMP-…` y `EGR-…` son internos y no constituyen comprobantes tributarios.
 
-## Endpoints
+## Reportes
 
-Todos requieren `Authorization: Token <token>`. Sin token: **401**. Sin permiso: **403**.
+- `GET /api/caja/libro-diario/`: fecha, cuentas, debe, haber y asiento original de cada reverso.
+- `GET /api/caja/resumen/`: ingresos, egresos y reversos por forma de pago. Neto = ingresos − reversos de ingresos − egresos + reversos de egresos.
+- `GET /api/caja/comprobantes/pdf/`: mismas filas que el listado de comprobantes de ingreso con los filtros aplicados, sin paginación. Los borradores no cuentan como emitidos; los anulados no cuentan en el total neto. El evento de exportación registra actor, filtros no identificadores y cantidad de filas.
+- Consulte `/api/docs/` para el contrato de filtros por endpoint. Los rangos de fechas son inclusivos.
 
-| Método y ruta (`/api/caja/...`) | Roles | Respuestas |
-|---|---|---|
-| `GET cuentas/`, `GET cuentas/{id}/` | ADMIN, CASHIER | 200 · 404 |
-| `POST cuentas/`, `PATCH cuentas/{id}/` | ADMIN | 201/200 · 400 · 404 |
-| `GET reglas/` | ADMIN, CASHIER | 200 |
-| `POST reglas/`, `PATCH reglas/{id}/` | ADMIN | 201/200 · 400 · 404 |
-| `GET comprobantes/`, `GET comprobantes/{id}/` | ADMIN, CASHIER | 200 · 400 · 404 |
-| `POST comprobantes/` | ADMIN, CASHIER | 201 · 200 · 400 · 409 |
-| `POST comprobantes/{id}/confirmar/` | ADMIN, CASHIER | 200 · 400 · 404 · 409 (anulado) |
-| `POST comprobantes/{id}/reverso/` | ADMIN, CASHIER | 200 · 400 · 404 · 409 (borrador o ya reversado) |
-| `GET movimientos/` | ADMIN, CASHIER | 200 · 400 |
-| `GET libro-diario/` | ADMIN, CASHIER | 200 · 400 |
-| `GET resumen/` | ADMIN, CASHIER | 200 · 400 |
-| `GET comprobantes/pdf/` | ADMIN, CASHIER | 200 (PDF) · 400 |
+## Trazabilidad
 
-Filtros: `desde` y `hasta` (inclusivos) en comprobantes, movimientos, libro diario, resumen y PDF; `forma_pago` en comprobantes, movimientos, resumen y PDF; `estado` y `paciente_id` en comprobantes y PDF. Las listas están paginadas.
-
-## Integridad
-
-- Valores `Decimal` con dos decimales. El servidor comprueba que debe = haber = total antes de guardar.
-- `movimiento_unico_por_tipo` impide un segundo ingreso o un segundo reverso del mismo comprobante.
-- Confirmación y reverso bloquean la fila del comprobante (`select_for_update`).
-- El comprobante copia los datos del paciente y del receptor, porque `registros` permite corregirlos después.
-- Las cuentas y reglas no se borran: se desactivan.
-- La cuenta del haber de una regla debe ser de tipo `INGRESO`.
-
-## Supuestos pendientes de contrastar con la SRS y la SDD
-
-La SRS y la SDD no están en el repositorio. Estas decisiones son una propuesta basada en el plan de trabajo y el backlog:
-
-- El receptor es obligatorio y debe pertenecer al paciente (S3 y S4).
-- La anulación de un comprobante se hace solo por reverso total, con motivo (S1). No hay reversos parciales.
-- Solo se registran ingresos por comprobante; no hay egresos ni comprobantes ligados a una cita (Agenda aún no existe).
-- Formas de pago: efectivo, transferencia y tarjeta. Moneda única USD, sin impuestos ni descuentos.
-- El cajero puede reversar. Si la SRS exige autorización de un administrador, se cambia `AccesoCaja` en esa ruta.
-- El número de comprobante (`CMP-000001`) es interno, no un comprobante tributario; puede tener saltos.
-
-## Evidencia
-
-Registro completo de la ejecución con PostgreSQL 17 en [pruebas-caja-postgresql.txt](../docs/pruebas-caja-postgresql.txt).
+Trabajo original: Daniel Guanga, [#8](https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas/issues/8) y [#9](https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas/issues/9). Las pruebas de aceptación actuales están en `tests.py`, y el mapeo global al enunciado se documenta en [Trazabilidad T02.03](../../docs/TRAZABILIDAD_T02_03.md).

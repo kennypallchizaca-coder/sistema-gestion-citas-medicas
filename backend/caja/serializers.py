@@ -1,7 +1,7 @@
 from decimal import Decimal
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from .models import CuentaContable, Comprobante, Movimiento, FormaPago
+from .models import CuentaContable, Comprobante, Movimiento, FormaPago, TipoOperacion
 
 def _dinero(): return serializers.DecimalField(max_digits=14,decimal_places=2)
 
@@ -21,6 +21,7 @@ class CuentaCambio(serializers.Serializer):
     activa=serializers.BooleanField(required=False)
 
 class ReglaInput(serializers.Serializer):
+    tipo=serializers.ChoiceField(choices=TipoOperacion.choices,default=TipoOperacion.INGRESO)
     concepto=_Concepto(max_length=30)
     forma_pago=serializers.ChoiceField(choices=FormaPago.choices)
     descripcion=serializers.CharField(max_length=200)
@@ -36,14 +37,40 @@ class ReglaCambio(serializers.Serializer):
 class DetalleInput(serializers.Serializer):
     concepto=_Concepto(max_length=30)
     descripcion=serializers.CharField(max_length=200,required=False,allow_blank=True)
-    valor=serializers.DecimalField(max_digits=10,decimal_places=2,min_value=Decimal('0.01'))
+    cantidad=serializers.IntegerField(min_value=1,max_value=2147483647,required=False)
+    precio_unitario=serializers.DecimalField(max_digits=12,decimal_places=2,min_value=Decimal('0.01'),required=False)
+    valor=serializers.DecimalField(max_digits=12,decimal_places=2,min_value=Decimal('0.01'),required=False,
+        help_text='Compatibilidad: si se envía solo valor, equivale a cantidad 1.')
 
-class ComprobanteInput(serializers.Serializer):
+    def validate(self,data):
+        cantidad=data.get('cantidad'); precio=data.get('precio_unitario'); valor=data.get('valor')
+        if cantidad is None and precio is None and valor is not None:
+            data.update(cantidad=1,precio_unitario=valor)
+        elif cantidad is None or precio is None:
+            raise serializers.ValidationError('Envíe cantidad y precio_unitario.')
+        else:
+            importe=cantidad*precio
+            if valor is not None and valor!=importe:
+                raise serializers.ValidationError({'valor':'El importe debe coincidir con cantidad por precio unitario.'})
+            data['valor']=importe
+        return data
+
+class _OperacionInput(serializers.Serializer):
     clave_idempotencia=serializers.CharField(max_length=64)
-    paciente_id=serializers.IntegerField(min_value=1)
-    receptor_id=serializers.IntegerField(min_value=1)
     forma_pago=serializers.ChoiceField(choices=FormaPago.choices)
     detalles=DetalleInput(many=True,allow_empty=False,max_length=50)
+
+    def validate_detalles(self,detalles):
+        if sum(d['valor'] for d in detalles)>Decimal('9999999999.99'):
+            raise serializers.ValidationError('El total supera el importe máximo permitido.')
+        return detalles
+
+class ComprobanteInput(_OperacionInput):
+    paciente_id=serializers.IntegerField(min_value=1)
+    receptor_id=serializers.IntegerField(min_value=1)
+
+class EgresoInput(_OperacionInput):
+    beneficiario=serializers.CharField(max_length=200)
 
 class ReversoInput(serializers.Serializer):
     motivo=serializers.CharField(max_length=255)
@@ -59,8 +86,10 @@ class FiltroFechas(serializers.Serializer):
 class FiltroMovimientos(FiltroFechas):
     forma_pago=serializers.ChoiceField(choices=FormaPago.choices,required=False)
 
-class FiltroComprobantes(FiltroMovimientos):
+class FiltroOperaciones(FiltroMovimientos):
     estado=serializers.ChoiceField(choices=Comprobante.Estado.choices,required=False)
+
+class FiltroComprobantes(FiltroOperaciones):
     paciente_id=serializers.IntegerField(required=False,min_value=1)
 
 # Salida
@@ -72,6 +101,7 @@ class CuentaOutput(serializers.Serializer):
     activa=serializers.BooleanField()
 
 class ReglaOutput(serializers.Serializer):
+    tipo=serializers.CharField()
     id=serializers.IntegerField()
     concepto=serializers.CharField()
     forma_pago=serializers.CharField()
@@ -81,19 +111,15 @@ class ReglaOutput(serializers.Serializer):
     activa=serializers.BooleanField()
 
 class DetalleOutput(serializers.Serializer):
+    cantidad=serializers.IntegerField()
+    precio_unitario=_dinero()
     concepto=serializers.CharField()
     descripcion=serializers.CharField()
     valor=_dinero()
 
-class ComprobanteOutput(serializers.Serializer):
+class _OperacionOutput(serializers.Serializer):
     id=serializers.IntegerField()
     numero=serializers.CharField()
-    paciente_id=serializers.IntegerField()
-    paciente_nombres=serializers.CharField()
-    receptor_id=serializers.IntegerField()
-    receptor_razon_social=serializers.CharField()
-    receptor_identificacion=serializers.CharField()
-    receptor_direccion=serializers.CharField()
     forma_pago=serializers.CharField()
     total=_dinero()
     estado=serializers.CharField()
@@ -102,6 +128,17 @@ class ComprobanteOutput(serializers.Serializer):
     detalles=serializers.SerializerMethodField()
     @extend_schema_field(DetalleOutput(many=True))
     def get_detalles(self,obj): return DetalleOutput(obj.detalles.all(),many=True).data
+
+class ComprobanteOutput(_OperacionOutput):
+    paciente_id=serializers.IntegerField()
+    paciente_nombres=serializers.CharField()
+    receptor_id=serializers.IntegerField()
+    receptor_razon_social=serializers.CharField()
+    receptor_identificacion=serializers.CharField()
+    receptor_direccion=serializers.CharField()
+
+class EgresoOutput(_OperacionOutput):
+    beneficiario=serializers.CharField()
 
 class MovimientoOutput(serializers.Serializer):
     id=serializers.IntegerField()
@@ -131,14 +168,15 @@ class LibroDiarioOutput(serializers.Serializer):
     total_haber=_dinero()
     asientos=AsientoOutput(many=True)
 
-class TotalFormaPago(serializers.Serializer):
-    forma_pago=serializers.CharField()
+class _Totales(serializers.Serializer):
     ingresos=_dinero()
+    egresos=_dinero()
     reversos=_dinero()
+    reversos_egresos=_dinero()
     neto=_dinero()
 
-class ResumenOutput(serializers.Serializer):
-    ingresos=_dinero()
-    reversos=_dinero()
-    neto=_dinero()
+class TotalFormaPago(_Totales):
+    forma_pago=serializers.CharField()
+
+class ResumenOutput(_Totales):
     por_forma_pago=TotalFormaPago(many=True)

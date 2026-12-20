@@ -87,7 +87,7 @@ class CuentaReglaTests(Base):
         cuenta=CuentaContable.objects.get(codigo='1.1.01')
         datos={'concepto':'OTRO','forma_pago':'EFECTIVO','descripcion':'x','cuenta_debe_id':cuenta.pk,'cuenta_haber_id':cuenta.pk}
         self.assertEqual(self.client.post('/api/caja/reglas/',datos,format='json').status_code,400)
-        otra=CuentaContable.objects.get(codigo='4.1.01')
+        otra=CuentaContable.objects.create(codigo='4.1.03',nombre='Ingreso sin reglas',tipo='INGRESO')
         self.assertEqual(self.client.patch(f'/api/caja/cuentas/{otra.pk}/',{'activa':False},format='json').status_code,200)
         datos['cuenta_haber_id']=otra.pk
         self.assertEqual(self.client.post('/api/caja/reglas/',datos,format='json').status_code,400)
@@ -225,7 +225,7 @@ class ReporteTests(Base):
             self.assertEqual(self.client.get(f'/api/caja/{ruta}/?desde=ayer').status_code,400,ruta)
     def test_total_neto_excluye_anulados_y_borradores(self):
         reporte=services.reporte_comprobantes({})
-        self.assertEqual(len(reporte['comprobantes']),2)
+        self.assertEqual(len(reporte['comprobantes']),3)
         self.assertEqual((reporte['total_emitido'],reporte['total_anulado'],reporte['total_neto']),(Decimal('45.00'),Decimal('35.00'),Decimal('10.00')))
         self.assertEqual(services.reporte_comprobantes({'forma_pago':'EFECTIVO'})['total_neto'],Decimal('0.00'))
     def test_pdf_respeta_filtros(self):
@@ -292,9 +292,121 @@ class ConcurrenciaTests(Datos,APITransactionTestCase):
         resultados=self.simultaneas(lambda: services.reversar_comprobante(self.caja,pk,'x').estado)
         self.assertEqual(sorted(type(r).__name__ for r in resultados),['Conflicto','str'])
         self.assertEqual((Movimiento.objects.count(),Asiento.objects.count()),(2,2))
+    def test_confirmaciones_simultaneas_de_egreso_no_duplican_asiento(self):
+        call_command('seed_caja',con_egresos=True,stdout=StringIO())
+        creado=self.client.post('/api/caja/egresos/',{'clave_idempotencia':'egreso-simultaneo','beneficiario':'Proveedor Ficticio',
+            'forma_pago':'EFECTIVO','detalles':[{'concepto':'MATERIALES','cantidad':2,'precio_unitario':'2.50'}]},format='json')
+        self.assertEqual(creado.status_code,201,creado.data)
+        pk=creado.data['id']
+        resultados=self.simultaneas(lambda: services.confirmar_comprobante(self.caja,pk,'EGRESO').estado)
+        self.assertEqual(resultados,['CONFIRMADO','CONFIRMADO'])
+        self.assertEqual((Movimiento.objects.count(),Asiento.objects.count()),(1,1))
+        self.assertEqual(Movimiento.objects.get().tipo,'EGRESO')
+
     def test_dos_creaciones_simultaneas_con_la_misma_clave(self):
         from caja import serializers
         entrada=serializers.ComprobanteInput(data=self.datos()); entrada.is_valid(raise_exception=True)
         resultados=self.simultaneas(lambda: services.crear_comprobante(self.caja,dict(entrada.validated_data))[0].pk)
         self.assertEqual(resultados[0],resultados[1],resultados)
         self.assertEqual(Comprobante.objects.count(),1)
+
+class CierreFinancieroTests(Base):
+    def test_cuenta_activa_con_regla_no_se_desactiva(self):
+        self.client.force_authenticate(self.admin)
+        cuenta=CuentaContable.objects.get(codigo='4.1.01')
+        respuesta=self.client.patch(f'/api/caja/cuentas/{cuenta.pk}/',{'activa':False},format='json')
+        self.assertEqual(respuesta.status_code,409)
+        cuenta.refresh_from_db()
+        self.assertTrue(cuenta.activa)
+
+    def test_detalle_calcula_importe_y_distingue_cantidad_en_idempotencia(self):
+        detalle={'concepto':'CONSULTA','cantidad':3,'precio_unitario':'7.50'}
+        respuesta=self.crear(detalles=[detalle])
+        self.assertEqual(respuesta.status_code,201,respuesta.data)
+        self.assertEqual(respuesta.data['total'],'22.50')
+        self.assertEqual(respuesta.data['detalles'][0]['precio_unitario'],'7.50')
+        self.assertEqual(respuesta.data['detalles'][0]['cantidad'],3)
+        self.assertEqual(self.crear(detalles=[detalle]).status_code,200)
+        self.assertEqual(self.crear(detalles=[{**detalle,'cantidad':1,'precio_unitario':'22.50'}]).status_code,409)
+        self.assertEqual(self.crear(clave_idempotencia='importe-falso',detalles=[{**detalle,'valor':'1.00'}]).status_code,400)
+
+    def preparar_egreso(self):
+        self.client.force_authenticate(self.admin)
+        gasto=CuentaContable.objects.create(codigo='5.2.01',nombre='Materiales',tipo='GASTO')
+        caja=CuentaContable.objects.get(codigo='1.1.01')
+        regla=self.client.post('/api/caja/reglas/',{'tipo':'EGRESO','concepto':'MATERIALES','forma_pago':'EFECTIVO',
+            'descripcion':'Compra de materiales','cuenta_debe_id':gasto.pk,'cuenta_haber_id':caja.pk},format='json')
+        self.assertEqual(regla.status_code,201,regla.data)
+        self.client.force_authenticate(self.caja)
+        return {'clave_idempotencia':'egreso-1','beneficiario':'Proveedor Ficticio','forma_pago':'EFECTIVO',
+            'detalles':[{'concepto':'MATERIALES','cantidad':2,'precio_unitario':'3.75'}]}
+
+    def test_egreso_confirmado_y_reverso_sin_duplicar_con_asiento_inverso(self):
+        datos=self.preparar_egreso()
+        crear=lambda payload:self.client.post('/api/caja/egresos/',payload,format='json')
+        primero=crear(datos)
+        self.assertEqual(primero.status_code,201,primero.data)
+        self.assertEqual(crear(datos).data['id'],primero.data['id'])
+        self.assertEqual(crear({**datos,'beneficiario':'Otro proveedor'}).status_code,409)
+        pk=primero.data['id']
+        self.sin_efectos()
+        self.assertEqual(self.confirmar(pk).status_code,404)
+        confirmar=f'/api/caja/egresos/{pk}/confirmar/'
+        self.assertEqual(self.client.post(confirmar).status_code,200)
+        self.assertEqual(self.client.post(confirmar).status_code,200)
+        original=Asiento.objects.get(movimiento__tipo='EGRESO')
+        antes=list(original.lineas.values_list('cuenta__tipo','debe','haber'))
+        self.assertEqual(antes,[('GASTO',Decimal('7.50'),0),('ACTIVO',0,Decimal('7.50'))])
+        resumen=self.client.get('/api/caja/resumen/').data
+        self.assertEqual((resumen['egresos'],resumen['neto']),('7.50','-7.50'))
+        reverso=f'/api/caja/egresos/{pk}/reverso/'
+        self.assertEqual(self.client.post(reverso,{'motivo':'Pago duplicado'},format='json').status_code,200)
+        self.assertEqual(self.client.post(reverso,{'motivo':'Pago duplicado'},format='json').status_code,409)
+        inverso=Asiento.objects.get(original=original)
+        self.assertEqual(list(inverso.lineas.values_list('cuenta__tipo','debe','haber')),[(t,h,d) for t,d,h in antes])
+        self.assertEqual(list(original.lineas.values_list('cuenta__tipo','debe','haber')),antes)
+        resumen=self.client.get('/api/caja/resumen/').data
+        self.assertEqual((resumen['reversos_egresos'],resumen['neto']),('7.50','0.00'))
+
+    def test_egreso_con_regla_faltante_no_crea_movimiento(self):
+        datos=self.preparar_egreso()
+        datos['detalles'][0]['concepto']='NO_EXISTE'
+        creado=self.client.post('/api/caja/egresos/',datos,format='json')
+        self.assertEqual(creado.status_code,201)
+        self.assertEqual(self.client.post(f"/api/caja/egresos/{creado.data['id']}/confirmar/").status_code,400)
+        self.assertEqual(Comprobante.objects.get(pk=creado.data['id']).estado,'BORRADOR')
+        self.sin_efectos()
+
+    def test_falla_de_auditoria_revierte_la_confirmacion_del_egreso(self):
+        datos=self.preparar_egreso()
+        creado=self.client.post('/api/caja/egresos/',datos,format='json')
+        self.assertEqual(creado.status_code,201)
+        pk=creado.data['id']
+        with patch('core.repositories.audit',side_effect=RuntimeError('falla sintética')):
+            with self.assertRaises(RuntimeError): services.confirmar_comprobante(self.caja,pk,'EGRESO')
+        self.sin_efectos()
+        self.assertEqual(Comprobante.objects.get(pk=pk).estado,'BORRADOR')
+
+    def test_contabilidad_lee_sin_operar_caja(self):
+        Profile.objects.filter(user=self.caja).update(role='ACCOUNTING')
+        self.client.force_authenticate(get_user_model().objects.get(pk=self.caja.pk))
+        for ruta in ['libro-diario','resumen','comprobantes/pdf']:
+            self.assertEqual(self.client.get(f'/api/caja/{ruta}/').status_code,200,ruta)
+        self.assertEqual(self.crear().status_code,403)
+
+    def test_pdf_tiene_las_mismas_filas_y_audita_exportacion(self):
+        activo=self.emitir()
+        borrador=self.crear(clave_idempotencia='borrador-pdf').data['id']
+        anulado=self.emitir(clave_idempotencia='anulado-pdf')
+        self.reversar(anulado)
+        for filtro in ['', '?estado=CONFIRMADO', '?estado=BORRADOR', '?estado=ANULADO']:
+            resultados=self.client.get('/api/caja/comprobantes/'+filtro).data['results']
+            with patch('reportlab.rl_config.pageCompression',0):
+                pdf=self.client.get('/api/caja/comprobantes/pdf/'+filtro)
+            self.assertEqual(pdf.status_code,200)
+            ids={r['id'] for r in resultados}
+            for pk in [activo,borrador,anulado]:
+                self.assertEqual(f'CMP-{pk:06d}'.encode() in pdf.content,pk in ids,filtro)
+        eventos=AuditEvent.objects.filter(action='COMPROBANTES_PDF_EXPORTADO',actor=self.caja)
+        self.assertEqual(eventos.count(),4)
+        self.assertTrue(any(e.details['filtros']=={'estado':'BORRADOR'} and e.details['cantidad']==1 for e in eventos))
