@@ -29,7 +29,7 @@ Para migrar Agenda se necesitan permisos de instalación de `btree_gist`. Las pr
 
 ## Contratos para el equipo
 
-Usuarios usan IDs enteros del modelo estándar de Django. Profile enlaza user_id y define ADMIN, RECEPTION, DOCTOR, CASHIER. Las diferencias de roles con la SRS y la SDD están documentadas en la [matriz de trazabilidad](TRAZABILIDAD_T02_03.md). ADMIN administra usuarios, parámetros y bitácora. Cada módulo debe comprobar su permiso de servidor y la relación del actor con el recurso. Ausencia de token da 401 y permiso insuficiente da 403 en rutas protegidas.
+Usuarios usan IDs enteros del modelo estándar de Django. Profile enlaza user_id y define ADMIN, RECEPTION, DOCTOR, CASHIER y ACCOUNTING. Las diferencias de roles con la SRS y la SDD están documentadas en la [matriz de trazabilidad](TRAZABILIDAD_T02_03.md). ADMIN administra usuarios, parámetros y bitácora. Cada módulo debe comprobar su permiso de servidor y la relación del actor con el recurso. Ausencia de token da 401 y permiso insuficiente da 403 en rutas protegidas.
 
 Los controladores validan entrada y llaman servicios. Los servicios coordinan reglas y transacciones. Repositories concentra consultas de entidades del módulo. La autenticación usa los componentes estándar de Django y DRF. Errores de validación usan campos con listas de mensajes y errores generales usan detail.
 

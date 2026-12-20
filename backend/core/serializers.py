@@ -25,7 +25,7 @@ class ParameterSerializer(serializers.Serializer):
     duration_minutes=serializers.IntegerField(min_value=1)
     opening_time=serializers.TimeField(required=False,allow_null=True)
     closing_time=serializers.TimeField(required=False,allow_null=True)
-    currency=serializers.RegexField(r'^[A-Z]{3}$',max_length=3,required=False)
+    currency=serializers.ChoiceField(choices=('USD','EUR'),required=False)
     timezone_name=serializers.CharField(max_length=64,required=False)
 
     def validate_timezone_name(self,value):

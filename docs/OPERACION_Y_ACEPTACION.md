@@ -2,7 +2,7 @@
 
 ## RNF02 · HTTPS
 
-En el servidor configure `DJANGO_ENV=production`, un `DJANGO_SECRET_KEY` propio de al menos 50 caracteres, `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS` con los nombres DNS autorizados y las credenciales de PostgreSQL. Mantenga el puerto de Django en una interfaz privada. Termine TLS en un proxy inverso con un certificado válido para el nombre público y redirija HTTP a HTTPS. Si el proxy termina TLS, active `DJANGO_TRUST_HTTPS_PROXY=1` **solo** cuando ese proxy sustituya `X-Forwarded-Proto` y Django no acepte conexiones directas. No confíe en una cabecera enviada por el cliente.
+En el servidor configure `DJANGO_ENV=production`, un `DJANGO_SECRET_KEY` propio de al menos 50 caracteres, `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS` con los nombres DNS autorizados y las credenciales de PostgreSQL. Mantenga el puerto de Django en una interfaz privada. Termine TLS en un proxy inverso con un certificado válido para el nombre público y redirija HTTP a HTTPS. Si el proxy termina TLS, active `DJANGO_TRUST_HTTPS_PROXY=1` **solo** cuando ese proxy sustituya `X-Forwarded-Proto` y Django no acepte conexiones directas. No confíe en una cabecera enviada por el cliente. No active `DJANGO_HSTS_SUBDOMAINS` o `DJANGO_HSTS_PRELOAD` sin comprobar el alcance completo del dominio y el compromiso operativo de mantener HTTPS.
 
 Compruebe desde otro equipo que HTTP redirige a HTTPS, el certificado es válido y un acceso HTTPS autorizado devuelve datos. Django redirige a HTTPS en producción y añade HSTS en respuestas seguras; probar esa configuración localmente no acredita un despliegue remoto.
 

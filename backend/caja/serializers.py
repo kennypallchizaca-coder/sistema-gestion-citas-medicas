@@ -164,6 +164,7 @@ class AsientoOutput(serializers.Serializer):
     lineas=LineaOutput(many=True)
 
 class LibroDiarioOutput(serializers.Serializer):
+    moneda=serializers.CharField()
     total_debe=_dinero()
     total_haber=_dinero()
     asientos=AsientoOutput(many=True)
@@ -179,4 +180,5 @@ class TotalFormaPago(_Totales):
     forma_pago=serializers.CharField()
 
 class ResumenOutput(_Totales):
+    moneda=serializers.CharField()
     por_forma_pago=TotalFormaPago(many=True)

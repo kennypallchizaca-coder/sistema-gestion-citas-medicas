@@ -38,3 +38,5 @@ Todos los endpoints requieren token. `ADMIN` administra cuentas y reglas; `ADMIN
 ## Trazabilidad
 
 Trabajo original: Daniel Guanga, [#8](https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas/issues/8) y [#9](https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas/issues/9). Las pruebas de aceptación actuales están en `tests.py`, y el mapeo global al enunciado se documenta en [Trazabilidad T02.03](../../docs/TRAZABILIDAD_T02_03.md).
+
+La moneda del consultorio se configura antes de la primera operación (USD por defecto). Los totales no convierten ni reinterpretan importes históricos.

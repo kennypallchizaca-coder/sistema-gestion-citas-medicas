@@ -410,3 +410,23 @@ class CierreFinancieroTests(Base):
         eventos=AuditEvent.objects.filter(action='COMPROBANTES_PDF_EXPORTADO',actor=self.caja)
         self.assertEqual(eventos.count(),4)
         self.assertTrue(any(e.details['filtros']=={'estado':'BORRADOR'} and e.details['cantidad']==1 for e in eventos))
+
+
+class MonedaConfiguradaTests(Base):
+    def test_pdf_y_resumen_aplican_moneda_configurada_antes_de_operar(self):
+        self.client.force_authenticate(self.admin)
+        response=self.client.put('/api/parameters/',{'duration_minutes':30,'currency':'EUR'},format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        self.client.force_authenticate(self.caja)
+        self.emitir()
+        with patch('reportlab.rl_config.pageCompression',0):
+            response=self.client.get('/api/caja/comprobantes/pdf/')
+        self.assertIn(b'EUR 35.00',response.content)
+        self.assertEqual(self.client.get('/api/caja/resumen/').data['moneda'],'EUR')
+
+    def test_no_reetiqueta_importes_existentes(self):
+        self.emitir()
+        self.client.force_authenticate(self.admin)
+        response=self.client.put('/api/parameters/',{'duration_minutes':30,'currency':'EUR'},format='json')
+        self.assertEqual(response.status_code,400,response.data)
+        self.assertEqual(self.client.get('/api/parameters/').data['currency'],'USD')

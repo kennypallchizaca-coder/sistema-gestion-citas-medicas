@@ -45,6 +45,10 @@ def get_parameter(): return repo.parameter()
 def change_parameter(actor,duration_minutes,**settings):
     if duration_minutes<=0: raise ValidationError({'duration_minutes':'Debe ser positiva.'})
     value=repo.lock_parameter()
+    if 'currency' in settings and settings['currency'] != value.currency:
+        from caja.repositories import existen_comprobantes
+        if existen_comprobantes():
+            raise ValidationError({'currency':'No se puede cambiar la moneda con operaciones de Caja registradas.'})
     previous=value.duration_minutes
     value.duration_minutes=duration_minutes
     changes={}

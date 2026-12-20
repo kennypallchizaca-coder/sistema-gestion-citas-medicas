@@ -17,6 +17,8 @@ def reglas_vigentes(forma_pago,conceptos,tipo):
     qs=reglas().select_for_update(of=('self',)).filter(tipo=tipo,forma_pago=forma_pago,concepto__in=conceptos,activa=True,cuenta_debe__activa=True,cuenta_haber__activa=True)
     return {r.concepto:r for r in qs}
 
+def existen_comprobantes(): return Comprobante.objects.exists()
+
 def comprobantes(): return Comprobante.objects.prefetch_related('detalles').order_by('id')
 def comprobante_by_id(pk): return comprobantes().get(pk=pk)
 def comprobante_por_clave(clave): return comprobantes().filter(clave_idempotencia=clave).first()

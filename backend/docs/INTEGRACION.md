@@ -15,5 +15,5 @@ La rama de integración reúne los cambios de Registros, Agenda, Clínica y Caja
 
 - La comparación con la SRS y la SDD ya está documentada. Queda cerrar las brechas de implementación, entre ellas egresos, campos de consulta, detalle de comprobantes y auditoría, y verificar sus casos de aceptación.
 - Hay pruebas de permisos, restricciones de base de datos y transacciones. No constituyen evidencia de pruebas de carga, restauración, disponibilidad, usabilidad ni compatibilidad.
-- `seed_clinica_demo` pertenece a la demostración aislada del módulo: sus identificadores ficticios no crean citas reales. Para demostrar el flujo integrado, registra al paciente y crea la cita en Agenda antes de abrir la consulta.
+- `seed_clinica_demo` genera registros ficticios enlazados con Agenda y Registros. También puedes demostrar el flujo paso a paso: registra al paciente y crea la cita en Agenda antes de abrir la consulta.
 - El repositorio no acredita el acceso del docente ni el envío del PDF individual en AVAC.

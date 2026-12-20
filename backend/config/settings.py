@@ -16,13 +16,15 @@ if PRODUCTION:
         raise ImproperlyConfigured('Producción requiere PostgreSQL.')
 SECURE_SSL_REDIRECT=PRODUCTION
 SECURE_HSTS_SECONDS=31536000 if PRODUCTION else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS=PRODUCTION and os.environ.get('DJANGO_HSTS_SUBDOMAINS')=='1'
+SECURE_HSTS_PRELOAD=SECURE_HSTS_INCLUDE_SUBDOMAINS and os.environ.get('DJANGO_HSTS_PRELOAD')=='1'
 SESSION_COOKIE_SECURE=PRODUCTION
 CSRF_COOKIE_SECURE=PRODUCTION
 SECURE_PROXY_SSL_HEADER=(
     ('HTTP_X_FORWARDED_PROTO','https') if PRODUCTION and os.environ.get('DJANGO_TRUST_HTTPS_PROXY')=='1' else None
 )
 INSTALLED_APPS=['django.contrib.auth','django.contrib.contenttypes','rest_framework','rest_framework.authtoken','drf_spectacular','core','registros','agenda','caja','clinica']
-MIDDLEWARE=['django.middleware.security.SecurityMiddleware','django.middleware.common.CommonMiddleware']
+MIDDLEWARE=['django.middleware.security.SecurityMiddleware','django.middleware.common.CommonMiddleware','django.middleware.csrf.CsrfViewMiddleware','django.middleware.clickjacking.XFrameOptionsMiddleware']
 ROOT_URLCONF='config.urls'
 DATABASES={'default':{'ENGINE':'django.db.backends.postgresql','NAME':os.environ.get('POSTGRES_DB','consultorio'),'USER':os.environ.get('POSTGRES_USER','consultorio'),'PASSWORD':os.environ.get('POSTGRES_PASSWORD','local-only'),'HOST':os.environ.get('POSTGRES_HOST','localhost'),'PORT':os.environ.get('POSTGRES_PORT','5432')}}
 if os.environ.get('TEST_SQLITE')=='1':

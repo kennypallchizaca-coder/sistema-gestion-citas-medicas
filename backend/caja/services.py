@@ -1,4 +1,5 @@
 import hashlib, json
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 from django.db import transaction, IntegrityError
 from django.utils import timezone
@@ -10,6 +11,10 @@ from . import repositories as repo
 from .models import Comprobante, Movimiento, TipoOperacion
 
 CERO=Decimal('0.00')
+
+def _fecha_negocio():
+    return timezone.localdate(timezone=ZoneInfo(core_repo.parameter().timezone_name))
+
 
 class Conflicto(APIException):
     status_code=status.HTTP_409_CONFLICT
@@ -101,6 +106,8 @@ def crear_comprobante(actor,data,tipo=TipoOperacion.INGRESO):
 
 @transaction.atomic
 def _nuevo_comprobante(actor,data,huella,tipo):
+    # Serializa el primer registro con los cambios de moneda.
+    core_repo.lock_parameter()
     partes={'paciente_nombres':'','receptor_razon_social':'','receptor_identificacion':'','receptor_direccion':''}
     if tipo==TipoOperacion.INGRESO:
         try: paciente=registros.obtener_paciente(data['paciente_id'])
@@ -157,7 +164,7 @@ def confirmar_comprobante(actor,pk,tipo=TipoOperacion.INGRESO):
         lineas.append({'cuenta':reglas[d.concepto].cuenta_debe,'debe':d.valor,'haber':CERO})
         lineas.append({'cuenta':reglas[d.concepto].cuenta_haber,'debe':CERO,'haber':d.valor})
     comprobante.estado=Comprobante.Estado.CONFIRMADO
-    comprobante.fecha=timezone.localdate()
+    comprobante.fecha=_fecha_negocio()
     comprobante.save(update_fields=['estado','fecha'])
     _registrar(actor,comprobante,tipo,comprobante.fecha,f'{tipo.title()} {comprobante.numero}',lineas)
     _auditar_comprobante(actor,comprobante,'CONFIRMADO')
@@ -174,7 +181,7 @@ def reversar_comprobante(actor,pk,motivo,tipo=TipoOperacion.INGRESO):
     comprobante.estado=Comprobante.Estado.ANULADO
     comprobante.motivo_anulacion=motivo
     comprobante.save(update_fields=['estado','motivo_anulacion'])
-    _registrar(actor,comprobante,Movimiento.Tipo.REVERSO,timezone.localdate(),f'Reverso {comprobante.numero}: {motivo}'[:300],lineas,original)
+    _registrar(actor,comprobante,Movimiento.Tipo.REVERSO,_fecha_negocio(),f'Reverso {comprobante.numero}: {motivo}'[:300],lineas,original)
     _auditar_comprobante(actor,comprobante,'REVERSADO',motivo=motivo)
     return obtener_comprobante(pk,tipo)
 
@@ -198,7 +205,7 @@ def listar_movimientos(filtros):
 def libro_diario(filtros):
     queryset=_rango(repo.asientos(),filtros)
     lineas=repo.lineas_de(queryset)
-    return {'total_debe':repo.sumar(lineas,'debe') or CERO,'total_haber':repo.sumar(lineas,'haber') or CERO,
+    return {'moneda':core_repo.parameter().currency,'total_debe':repo.sumar(lineas,'debe') or CERO,'total_haber':repo.sumar(lineas,'haber') or CERO,
         'asientos':[{'id':a.pk,'fecha':a.fecha,'glosa':a.glosa,'comprobante_id':a.movimiento.comprobante_id,
             'tipo':a.movimiento.tipo,'asiento_original_id':a.original_id,
             'lineas':[{'cuenta_codigo':l.cuenta.codigo,'cuenta_nombre':l.cuenta.nombre,'debe':l.debe,'haber':l.haber} for l in a.lineas.all()]}
@@ -216,14 +223,15 @@ def _totales(movimientos):
 def resumen(filtros):
     movimientos=listar_movimientos(filtros)
     formas=sorted(set(movimientos.order_by().values_list('forma_pago',flat=True)))
-    return {**_totales(movimientos),'por_forma_pago':[{'forma_pago':f,**_totales(movimientos.filter(forma_pago=f))} for f in formas]}
+    return {**_totales(movimientos),'moneda':core_repo.parameter().currency,'por_forma_pago':[{'forma_pago':f,**_totales(movimientos.filter(forma_pago=f))} for f in formas]}
 
 def reporte_comprobantes(filtros):
     """Filas idénticas al listado sin paginar; los borradores y anulados no suman al neto."""
     comprobantes=list(listar_comprobantes(filtros))
     def total(*estados): return sum((c.total for c in comprobantes if c.estado in estados),CERO)
     confirmado,anulado=Comprobante.Estado.CONFIRMADO,Comprobante.Estado.ANULADO
-    return {'comprobantes':comprobantes,'total_emitido':total(confirmado,anulado),'total_anulado':total(anulado),'total_neto':total(confirmado)}
+    parametros=core_repo.parameter()
+    return {'moneda':parametros.currency,'zona':parametros.timezone_name,'comprobantes':comprobantes,'total_emitido':total(confirmado,anulado),'total_anulado':total(anulado),'total_neto':total(confirmado)}
 
 def auditar_exportacion_comprobantes(actor,filtros,cantidad):
     # No guarda nombres, identificaciones, importes ni el filtro de paciente.
