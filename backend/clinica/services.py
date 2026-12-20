@@ -118,6 +118,8 @@ def close_consultation(actor, pk, reason, diagnosis, antecedents, findings, plan
     _ensure_treating_doctor(consultation, actor)
     if consultation.status == Consultation.Status.CLOSED:
         raise Conflict('La consulta ya está cerrada.')
+    if not consultation.appointment_record_id:
+        raise Conflict('No se puede cerrar una consulta sin vínculo verificado con la cita.')
     for key, value in values.items():
         setattr(consultation, key, value)
     consultation.status = Consultation.Status.CLOSED
@@ -128,11 +130,12 @@ def close_consultation(actor, pk, reason, diagnosis, antecedents, findings, plan
         'CONSULTATION_CLOSED',
         'consultation',
         consultation.pk,
-        {'appointment_id': consultation.appointment_id, 'status': consultation.status},
+        {'appointment_id': consultation.appointment_record_id, 'status': consultation.status},
     )
     try:
         integrations.mark_appointment_attended(
-            consultation.appointment_id, doctor_id=actor.pk, patient_id=consultation.patient_id,
+            consultation.appointment_record_id, doctor_id=actor.pk,
+            patient_id=consultation.patient_record_id, clinician_id=consultation.clinician_record_id,
         )
     except ObjectDoesNotExist as exc:
         raise Conflict('La cita vinculada ya no existe.') from exc

@@ -41,9 +41,11 @@ def get_appointment(appointment_id):
     return ClinicalAppointment(cita)
 
 
-def mark_appointment_attended(appointment_id, *, doctor_id, patient_id):
+def mark_appointment_attended(appointment_id, *, doctor_id, patient_id, clinician_id):
     appointment = get_appointment(appointment_id)
-    if appointment.doctor_id != doctor_id or appointment.patient_id != patient_id:
+    if (appointment.doctor_id, appointment.patient_id, appointment.clinician_id) != (
+        doctor_id, patient_id, clinician_id,
+    ):
         raise IntegrationError('La asignación de esta cita cambió.')
     if appointment.status != Cita.Estado.PENDIENTE:
         raise IntegrationError('Solo se puede atender una cita pendiente.')

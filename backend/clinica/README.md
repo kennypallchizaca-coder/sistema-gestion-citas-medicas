@@ -12,6 +12,6 @@ API de atención y documentación clínica para médicos, con acceso de lectura 
 
 ## Migración y demostración
 
-La migración enlaza registros existentes solo cuando coinciden la cita, el paciente y la cuenta del médico. Las referencias históricas no verificables se conservan sin incorporarlas a la historia por paciente. Los campos añadidos permanecen nulos en registros históricos sin evidencia; no se inventan datos clínicos.
+La migración enlaza registros existentes solo cuando coinciden la cita, el paciente y la cuenta del médico. Las referencias históricas no verificables se conservan sin incorporarlas a la historia por paciente ni permitir cerrar citas a partir de ellas. Los campos añadidos permanecen nulos en registros históricos sin evidencia; no se inventan datos clínicos.
 
 En una base de demostración, configura `DEMO_CLINICA_PASSWORD`, ejecuta `python manage.py seed_clinica_demo` desde `backend/` y autentícate con `medico.demo`. El comando genera un paciente, un médico y una cita ficticios vinculados entre sí. No ejecutes la demostración con datos reales.

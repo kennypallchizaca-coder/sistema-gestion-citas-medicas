@@ -172,6 +172,19 @@ class IntegrationTests(APITestCase):
         with self.assertRaises(ProtectedError):
             self.cita.delete()
 
+    def test_cannot_close_an_unverified_legacy_consultation(self):
+        legacy = Consultation.objects.create(
+            appointment_id=self.cita.pk, patient_id=self.cita.paciente_id,
+            doctor_id=self.cita.medico.usuario_id, reason='Borrador histórico sin enlace verificado',
+        )
+        result = self.cerrar(legacy.pk)
+        self.assertEqual(result.status_code, 409, result.content)
+        legacy.refresh_from_db()
+        self.cita.refresh_from_db()
+        self.assertEqual(legacy.status, Consultation.Status.DRAFT)
+        self.assertEqual(self.cita.estado, 'PENDIENTE')
+        self.assertFalse(AuditEvent.objects.filter(action='CONSULTATION_CLOSED').exists())
+
     def test_legacy_numeric_collision_does_not_block_a_real_appointment(self):
         Consultation.objects.create(
             appointment_id=self.cita.pk, patient_id=self.cita.paciente_id+10000,
