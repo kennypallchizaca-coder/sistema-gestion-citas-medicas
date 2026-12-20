@@ -247,6 +247,27 @@ class ReporteTests(Base):
         self.assertEqual([(f['forma_pago'],f['neto']) for f in data['por_forma_pago']],[('EFECTIVO','0.00'),('TARJETA','10.00')])
         data=self.client.get('/api/caja/resumen/?desde=2026-12-01&hasta=2026-12-05&forma_pago=EFECTIVO').data
         self.assertEqual((data['ingresos'],data['reversos'],data['neto']),('35.00','0.00','35.00'))
+    def test_libro_usa_una_lectura_para_filas_y_totales(self):
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as lecturas:
+            data=services.libro_diario({'desde':date(2026,12,1),'hasta':date(2026,12,10)})
+        consultas=[q['sql'] for q in lecturas if 'caja_' in q['sql']]
+        self.assertEqual(len(consultas),1,consultas)
+        self.assertEqual(len(data['asientos']),3)
+        for key in ('debe','haber'):
+            self.assertEqual(data['total_'+key],sum(l[key] for a in data['asientos'] for l in a['lineas']))
+        self.assertEqual(data['total_debe'],data['total_haber'])
+
+    def test_resumen_usa_una_lectura_y_coincide_con_formas(self):
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as lecturas:
+            data=services.resumen({'desde':date(2026,12,1),'hasta':date(2026,12,10)})
+        consultas=[q['sql'] for q in lecturas if 'caja_' in q['sql']]
+        self.assertEqual(len(consultas),1,consultas)
+        self.assertEqual([grupo['forma_pago'] for grupo in data['por_forma_pago']],['EFECTIVO','TARJETA'])
+        for key in ('ingresos','egresos','reversos','reversos_egresos','neto'):
+            self.assertEqual(data[key],sum(grupo[key] for grupo in data['por_forma_pago']))
+
     def test_filtros_de_listas(self):
         self.assertEqual(self.client.get('/api/caja/comprobantes/').data['count'],3)
         self.assertEqual(self.client.get('/api/caja/comprobantes/?estado=ANULADO').data['count'],1)

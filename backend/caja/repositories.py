@@ -1,5 +1,5 @@
 from django.db.models import Q, Sum
-from .models import CuentaContable, ReglaContable, Comprobante, DetalleComprobante, Movimiento, Asiento, LineaAsiento
+from .models import CuentaContable, ReglaContable, Comprobante, DetalleComprobante, Movimiento, Asiento, LineaAsiento, TipoOperacion
 
 def cuentas(): return CuentaContable.objects.order_by('codigo')
 def cuenta_by_id(pk): return cuentas().get(pk=pk)
@@ -41,7 +41,18 @@ def crear_asiento(lineas,**campos):
     asiento=Asiento.objects.create(**campos)
     LineaAsiento.objects.bulk_create([LineaAsiento(asiento=asiento,**l) for l in lineas])
     return asiento
-def asientos(): return Asiento.objects.select_related('movimiento').prefetch_related('lineas__cuenta').order_by('fecha','id')
-def lineas_de(asientos_qs): return LineaAsiento.objects.filter(asiento__in=asientos_qs)
+def asientos(): return Asiento.objects.all()
 
-def sumar(queryset,campo): return queryset.aggregate(total=Sum(campo))['total']
+def filas_libro_diario(asientos_qs):
+    return asientos_qs.order_by('fecha','id','lineas__id').values(
+        'id','fecha','glosa','movimiento__comprobante_id','movimiento__tipo','original_id',
+        'lineas__id','lineas__cuenta__codigo','lineas__cuenta__nombre','lineas__debe','lineas__haber',
+    )
+
+def totales_por_forma_pago(movimientos_qs):
+    return movimientos_qs.order_by('forma_pago').values('forma_pago').annotate(
+        ingresos=Sum('valor',filter=Q(tipo=Movimiento.Tipo.INGRESO),default=0),
+        egresos=Sum('valor',filter=Q(tipo=Movimiento.Tipo.EGRESO),default=0),
+        reversos=Sum('valor',filter=Q(tipo=Movimiento.Tipo.REVERSO,comprobante__tipo=TipoOperacion.INGRESO),default=0),
+        reversos_egresos=Sum('valor',filter=Q(tipo=Movimiento.Tipo.REVERSO,comprobante__tipo=TipoOperacion.EGRESO),default=0),
+    )

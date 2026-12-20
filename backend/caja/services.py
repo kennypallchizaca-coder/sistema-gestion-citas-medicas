@@ -219,27 +219,33 @@ def listar_movimientos(filtros):
     return queryset
 
 def libro_diario(filtros):
-    queryset=_rango(repo.asientos(),filtros)
-    lineas=repo.lineas_de(queryset)
-    return {'moneda':core_repo.parameter().currency,'total_debe':repo.sumar(lineas,'debe') or CERO,'total_haber':repo.sumar(lineas,'haber') or CERO,
-        'asientos':[{'id':a.pk,'fecha':a.fecha,'glosa':a.glosa,'comprobante_id':a.movimiento.comprobante_id,
-            'tipo':a.movimiento.tipo,'asiento_original_id':a.original_id,
-            'lineas':[{'cuenta_codigo':l.cuenta.codigo,'cuenta_nombre':l.cuenta.nombre,'debe':l.debe,'haber':l.haber} for l in a.lineas.all()]}
-            for a in queryset]}
-
-def _totales(movimientos):
-    ingresos=repo.sumar(movimientos.filter(tipo=Movimiento.Tipo.INGRESO),'valor') or CERO
-    egresos=repo.sumar(movimientos.filter(tipo=Movimiento.Tipo.EGRESO),'valor') or CERO
-    reversos=movimientos.filter(tipo=Movimiento.Tipo.REVERSO)
-    reversos_ingresos=repo.sumar(reversos.filter(comprobante__tipo=TipoOperacion.INGRESO),'valor') or CERO
-    reversos_egresos=repo.sumar(reversos.filter(comprobante__tipo=TipoOperacion.EGRESO),'valor') or CERO
-    return {'ingresos':ingresos,'egresos':egresos,'reversos':reversos_ingresos,'reversos_egresos':reversos_egresos,
-        'neto':ingresos-reversos_ingresos-egresos+reversos_egresos}
+    filas=repo.filas_libro_diario(_rango(repo.asientos(),filtros))
+    asientos={}
+    total_debe=total_haber=CERO
+    for f in filas:
+        asiento=asientos.setdefault(f['id'],{
+            'id':f['id'],'fecha':f['fecha'],'glosa':f['glosa'],
+            'comprobante_id':f['movimiento__comprobante_id'],'tipo':f['movimiento__tipo'],
+            'asiento_original_id':f['original_id'],'lineas':[],
+        })
+        if f['lineas__id'] is not None:
+            asiento['lineas'].append({
+                'cuenta_codigo':f['lineas__cuenta__codigo'],'cuenta_nombre':f['lineas__cuenta__nombre'],
+                'debe':f['lineas__debe'],'haber':f['lineas__haber'],
+            })
+            total_debe+=f['lineas__debe']
+            total_haber+=f['lineas__haber']
+    return {'moneda':core_repo.parameter().currency,'total_debe':total_debe,'total_haber':total_haber,
+        'asientos':list(asientos.values())}
 
 def resumen(filtros):
-    movimientos=listar_movimientos(filtros)
-    formas=sorted(set(movimientos.order_by().values_list('forma_pago',flat=True)))
-    return {**_totales(movimientos),'moneda':core_repo.parameter().currency,'por_forma_pago':[{'forma_pago':f,**_totales(movimientos.filter(forma_pago=f))} for f in formas]}
+    por_forma_pago=list(repo.totales_por_forma_pago(listar_movimientos(filtros)))
+    campos=('ingresos','egresos','reversos','reversos_egresos')
+    totales={campo:CERO for campo in (*campos,'neto')}
+    for grupo in por_forma_pago:
+        grupo['neto']=grupo['ingresos']-grupo['reversos']-grupo['egresos']+grupo['reversos_egresos']
+        for campo in totales: totales[campo]+=grupo[campo]
+    return {**totales,'moneda':core_repo.parameter().currency,'por_forma_pago':por_forma_pago}
 
 def reporte_comprobantes(filtros):
     """Filas idénticas al listado sin paginar; los borradores y anulados no suman al neto."""
