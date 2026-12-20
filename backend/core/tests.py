@@ -134,8 +134,21 @@ class ProductionSettingsTests(SimpleTestCase):
 
     def test_production_forces_https_without_implicit_proxy_trust(self):
         config = self.load_settings(DJANGO_ENV='production', DJANGO_SECRET_KEY='sample-input-only-'+'abcd'*12,
-                                    DJANGO_ALLOWED_HOSTS='backend.example')
+                                    DJANGO_ALLOWED_HOSTS='backend.example', POSTGRES_PASSWORD='example-for-test-only')
         self.assertTrue(config['SECURE_SSL_REDIRECT'])
         self.assertGreaterEqual(config['SECURE_HSTS_SECONDS'], 31536000)
         self.assertIsNone(config['SECURE_PROXY_SSL_HEADER'])
         self.assertTrue(config['CSRF_COOKIE_SECURE'])
+
+    def test_production_requires_explicit_database_credentials_and_validates_remote_tls(self):
+        from django.core.exceptions import ImproperlyConfigured
+        config = {'DJANGO_ENV':'production', 'DJANGO_SECRET_KEY':'sample-input-only-'+'abcd'*12,
+                  'DJANGO_ALLOWED_HOSTS':'backend.example'}
+        with self.assertRaises(ImproperlyConfigured):
+            self.load_settings(**config)
+        with self.assertRaises(ImproperlyConfigured):
+            self.load_settings(**config, POSTGRES_PASSWORD='example-for-test-only', POSTGRES_HOST='db.example')
+        settings = self.load_settings(**config, POSTGRES_PASSWORD='example-for-test-only', POSTGRES_HOST='db.example',
+                                      POSTGRES_SSLMODE='verify-full', POSTGRES_SSLROOTCERT='/etc/certs/db-ca.pem')
+        self.assertEqual(settings['DATABASES']['default']['OPTIONS'],
+                         {'sslmode':'verify-full','sslrootcert':'/etc/certs/db-ca.pem'})
