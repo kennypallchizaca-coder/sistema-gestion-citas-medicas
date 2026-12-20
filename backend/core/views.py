@@ -38,7 +38,7 @@ class Parameters(APIView):
     @extend_schema(request=s.ParameterSerializer,responses=s.ParameterSerializer)
     def put(self,request):
         data=s.ParameterSerializer(data=request.data); data.is_valid(raise_exception=True)
-        return Response(s.ParameterSerializer(services.change_parameter(request.user,**{'minutes':data.validated_data['duration_minutes']})).data)
+        return Response(s.ParameterSerializer(services.change_parameter(request.user,**data.validated_data)).data)
 class Audit(generics.ListAPIView):
     permission_classes=[Administrator]
     serializer_class=s.AuditSerializer

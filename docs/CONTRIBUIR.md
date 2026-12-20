@@ -20,7 +20,7 @@ Para crear el usuario ficticio y arrancar el servidor seguir [la guía de instal
 
 ## Reparto y dependencias
 
-| Responsable | Carpeta propuesta | Tareas en GitHub | Dependencias |
+| Responsable | Módulo | Tareas en GitHub | Dependencias |
 |---|---|---|---|
 | Alex Guaman | backend/core | #1, #2, #11 | Infraestructura, seguridad e integración |
 | Miguel Vanegas | backend/registros | #3, #10 | Seguridad; pacientes, receptores y médicos |
@@ -29,7 +29,7 @@ Para crear el usuario ficticio y arrancar el servidor seguir [la guía de instal
 | Daniel Guanga | backend/caja | #8, #9 | Seguridad y registros |
 | Cada integrante | Su informe individual | #12 | Evidencia y revisión de su módulo |
 
-Consultar los criterios completos en las issues y en 02_Backlog_editable.csv. Las carpetas propuestas contienen instrucciones de incorporación. Todavía no contienen implementación de los módulos.
+Consulta los criterios en los issues, el [backlog](02_Backlog_editable.csv) y la [matriz de trazabilidad](TRAZABILIDAD_T02_03.md). La rama de integración reúne Registros, Agenda, Clínica y Caja; la matriz distingue lo implementado de lo que falta verificar.
 
 ## Incorporación de un módulo
 
@@ -47,8 +47,8 @@ python manage.py makemigrations --check --dry-run
 python manage.py spectacular --file docs/openapi.yaml --validate --fail-on-warn
 ```
 
-Incluir código, migraciones, datos ficticios, pruebas de validación y permisos, documentación de endpoints y registro real de IA. Abrir el PR hacia main, indicar la issue y solicitar revisión cruzada. Un requisito solo se considera verificado cuando existe evidencia de su caso de aceptación. GitHub Actions ejecuta las pruebas con PostgreSQL.
+Incluir código, migraciones, datos ficticios, pruebas de validación y permisos, documentación de endpoints y registro real de IA. Abrir el PR hacia main, indicar la issue y solicitar revisión cruzada. Para conservar la autoría, fusionar mediante merge commit, no squash. Un requisito solo se considera verificado cuando existe evidencia de su caso de aceptación. GitHub Actions ejecuta las pruebas con PostgreSQL.
 
 ## Documentos del proyecto
 
-El plan de trabajo, el backlog y las indicaciones están en docs. El código está en backend. La documentación técnica está en backend/docs. El PDF individual de Alex está en docs. Los demás integrantes deben conservar sus propios informes. La SRS, la SDD y la plantilla oficial deben incorporarse cuando el equipo disponga de ellas con autorización.
+El plan de trabajo y el backlog están en `docs/`. El código está en `backend/` y la documentación técnica en `backend/docs/`. La matriz enlaza la SRS, la SDD y el instructivo disponibles en el AVAC. Cada integrante conserva su informe individual y comprueba que corresponde a la revisión vigente.
