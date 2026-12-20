@@ -601,6 +601,166 @@ paths:
               schema:
                 $ref: '#/components/schemas/CuentaOutput'
           description: ''
+  /api/caja/egresos/:
+    get:
+      operationId: caja_egresos_list
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: estado
+        schema:
+          enum:
+          - BORRADOR
+          - CONFIRMADO
+          - ANULADO
+          type: string
+          minLength: 1
+        description: |-
+          * `BORRADOR` - Borrador
+          * `CONFIRMADO` - Confirmado
+          * `ANULADO` - Anulado
+      - in: query
+        name: forma_pago
+        schema:
+          enum:
+          - EFECTIVO
+          - TRANSFERENCIA
+          - TARJETA
+          type: string
+          minLength: 1
+        description: |-
+          * `EFECTIVO` - Efectivo
+          * `TRANSFERENCIA` - Transferencia
+          * `TARJETA` - Tarjeta
+      - in: query
+        name: hasta
+        schema:
+          type: string
+          format: date
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEgresoOutputList'
+          description: ''
+    post:
+      operationId: caja_egresos_create
+      tags:
+      - caja
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EgresoInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EgresoInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EgresoInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EgresoOutput'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EgresoOutput'
+          description: ''
+  /api/caja/egresos/{id}/:
+    get:
+      operationId: caja_egresos_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EgresoOutput'
+          description: ''
+  /api/caja/egresos/{id}/confirmar/:
+    post:
+      operationId: caja_egresos_confirmar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - caja
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EgresoOutput'
+          description: ''
+  /api/caja/egresos/{id}/reverso/:
+    post:
+      operationId: caja_egresos_reverso_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - caja
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReversoInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReversoInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReversoInput'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EgresoOutput'
+          description: ''
   /api/caja/libro-diario/:
     get:
       operationId: caja_libro_diario_retrieve
@@ -1175,6 +1335,28 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ConsultationHistoryOutput'
+          description: ''
+  /api/clinica/patients/{patient_id}/history/timeline/:
+    get:
+      operationId: clinica_patients_history_timeline_list
+      parameters:
+      - in: path
+        name: patient_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinica
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HistoryEventOutput'
           description: ''
   /api/clinica/prescriptions/:
     get:
@@ -2073,18 +2255,18 @@ components:
         clave_idempotencia:
           type: string
           maxLength: 64
-        paciente_id:
-          type: integer
-          minimum: 1
-        receptor_id:
-          type: integer
-          minimum: 1
         forma_pago:
           $ref: '#/components/schemas/FormaPagoEnum'
         detalles:
           type: array
           items:
             $ref: '#/components/schemas/DetalleInput'
+        paciente_id:
+          type: integer
+          minimum: 1
+        receptor_id:
+          type: integer
+          minimum: 1
       required:
       - clave_idempotencia
       - detalles
@@ -2097,18 +2279,6 @@ components:
         id:
           type: integer
         numero:
-          type: string
-        paciente_id:
-          type: integer
-        paciente_nombres:
-          type: string
-        receptor_id:
-          type: integer
-        receptor_razon_social:
-          type: string
-        receptor_identificacion:
-          type: string
-        receptor_direccion:
           type: string
         forma_pago:
           type: string
@@ -2129,6 +2299,18 @@ components:
           items:
             $ref: '#/components/schemas/DetalleOutput'
           readOnly: true
+        paciente_id:
+          type: integer
+        paciente_nombres:
+          type: string
+        receptor_id:
+          type: integer
+        receptor_razon_social:
+          type: string
+        receptor_identificacion:
+          type: string
+        receptor_direccion:
+          type: string
       required:
       - detalles
       - estado
@@ -2151,8 +2333,17 @@ components:
           type: string
         diagnosis:
           type: string
+        antecedents:
+          type: string
+        findings:
+          type: string
+        plan:
+          type: string
       required:
+      - antecedents
       - diagnosis
+      - findings
+      - plan
       - reason
     ConsultationCreateInput:
       type: object
@@ -2165,6 +2356,12 @@ components:
         diagnosis:
           type: string
         notes:
+          type: string
+        antecedents:
+          type: string
+        findings:
+          type: string
+        plan:
           type: string
       required:
       - appointment_id
@@ -2187,6 +2384,15 @@ components:
           type: string
         notes:
           type: string
+        antecedents:
+          type: string
+          nullable: true
+        findings:
+          type: string
+          nullable: true
+        plan:
+          type: string
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -2203,14 +2409,17 @@ components:
             $ref: '#/components/schemas/AmendmentOutput'
       required:
       - amendments
+      - antecedents
       - appointment_id
       - closed_at
       - created_at
       - diagnosis
       - doctor_id
+      - findings
       - id
       - notes
       - patient_id
+      - plan
       - reason
       - status
       - updated_at
@@ -2233,6 +2442,15 @@ components:
           type: string
         notes:
           type: string
+        antecedents:
+          type: string
+          nullable: true
+        findings:
+          type: string
+          nullable: true
+        plan:
+          type: string
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -2244,14 +2462,17 @@ components:
           format: date-time
           nullable: true
       required:
+      - antecedents
       - appointment_id
       - closed_at
       - created_at
       - diagnosis
       - doctor_id
+      - findings
       - id
       - notes
       - patient_id
+      - plan
       - reason
       - status
       - updated_at
@@ -2290,6 +2511,14 @@ components:
       - id
       - nombre
       - tipo
+    CurrencyEnum:
+      enum:
+      - USD
+      - EUR
+      type: string
+      description: |-
+        * `USD` - USD
+        * `EUR` - EUR
     DetalleInput:
       type: object
       properties:
@@ -2299,16 +2528,31 @@ components:
         descripcion:
           type: string
           maxLength: 200
+        cantidad:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+        precio_unitario:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
         valor:
           type: string
           format: decimal
-          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: 'Compatibilidad: si se envía solo valor, equivale a cantidad
+            1.'
       required:
       - concepto
-      - valor
     DetalleOutput:
       type: object
       properties:
+        cantidad:
+          type: integer
+        precio_unitario:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
         concepto:
           type: string
         descripcion:
@@ -2318,8 +2562,10 @@ components:
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
       required:
+      - cantidad
       - concepto
       - descripcion
+      - precio_unitario
       - valor
     DisponibilidadInput:
       type: object
@@ -2362,6 +2608,64 @@ components:
       - inicio
       - medico
       - tipo
+    EgresoInput:
+      type: object
+      properties:
+        clave_idempotencia:
+          type: string
+          maxLength: 64
+        forma_pago:
+          $ref: '#/components/schemas/FormaPagoEnum'
+        detalles:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetalleInput'
+        beneficiario:
+          type: string
+          maxLength: 200
+      required:
+      - beneficiario
+      - clave_idempotencia
+      - detalles
+      - forma_pago
+    EgresoOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        numero:
+          type: string
+        forma_pago:
+          type: string
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        estado:
+          type: string
+        fecha:
+          type: string
+          format: date
+          nullable: true
+        motivo_anulacion:
+          type: string
+        detalles:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetalleOutput'
+          readOnly: true
+        beneficiario:
+          type: string
+      required:
+      - beneficiario
+      - detalles
+      - estado
+      - fecha
+      - forma_pago
+      - id
+      - motivo_anulacion
+      - numero
+      - total
     EstadoEnum:
       enum:
       - PENDIENTE
@@ -2382,9 +2686,35 @@ components:
         * `EFECTIVO` - Efectivo
         * `TRANSFERENCIA` - Transferencia
         * `TARJETA` - Tarjeta
+    HistoryEventOutput:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        consultation_id:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+        consultation:
+          $ref: '#/components/schemas/ConsultationOutput'
+        amendment:
+          $ref: '#/components/schemas/AmendmentOutput'
+        prescription:
+          $ref: '#/components/schemas/PrescriptionOutput'
+        medical_order:
+          $ref: '#/components/schemas/MedicalOrderOutput'
+        certificate:
+          $ref: '#/components/schemas/CertificateOutput'
+      required:
+      - consultation_id
+      - timestamp
+      - type
     LibroDiarioOutput:
       type: object
       properties:
+        moneda:
+          type: string
         total_debe:
           type: string
           format: decimal
@@ -2399,6 +2729,7 @@ components:
             $ref: '#/components/schemas/AsientoOutput'
       required:
       - asientos
+      - moneda
       - total_debe
       - total_haber
     LineaOutput:
@@ -2724,6 +3055,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DisponibilidadOutput'
+    PaginatedEgresoOutputList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EgresoOutput'
     PaginatedMedicoOutputList:
       type: object
       required:
@@ -2868,6 +3222,19 @@ components:
         duration_minutes:
           type: integer
           minimum: 1
+        opening_time:
+          type: string
+          format: time
+          nullable: true
+        closing_time:
+          type: string
+          format: time
+          nullable: true
+        currency:
+          $ref: '#/components/schemas/CurrencyEnum'
+        timezone_name:
+          type: string
+          maxLength: 64
       required:
       - duration_minutes
     PatchedColaboradorInput:
@@ -2894,9 +3261,17 @@ components:
           type: string
         notes:
           type: string
+        antecedents:
+          type: string
+        findings:
+          type: string
+        plan:
+          type: string
     PatchedCuentaCambio:
       type: object
       properties:
+        tipo:
+          $ref: '#/components/schemas/TipoCuentaContableEnum'
         nombre:
           type: string
           maxLength: 150
@@ -3026,10 +3401,14 @@ components:
         duration:
           type: string
           maxLength: 120
+        administration_route:
+          type: string
+          maxLength: 120
         quantity:
           type: integer
           minimum: 1
       required:
+      - administration_route
       - dose
       - duration
       - frequency
@@ -3048,9 +3427,13 @@ components:
           type: string
         duration:
           type: string
+        administration_route:
+          type: string
+          nullable: true
         quantity:
           type: integer
       required:
+      - administration_route
       - dose
       - duration
       - frequency
@@ -3125,6 +3508,10 @@ components:
     ReglaInput:
       type: object
       properties:
+        tipo:
+          allOf:
+          - $ref: '#/components/schemas/ReglaInputTipoEnum'
+          default: INGRESO
         concepto:
           type: string
           maxLength: 30
@@ -3143,9 +3530,19 @@ components:
       - cuenta_haber_id
       - descripcion
       - forma_pago
+    ReglaInputTipoEnum:
+      enum:
+      - INGRESO
+      - EGRESO
+      type: string
+      description: |-
+        * `INGRESO` - Ingreso
+        * `EGRESO` - Egreso
     ReglaOutput:
       type: object
       properties:
+        tipo:
+          type: string
         id:
           type: integer
         concepto:
@@ -3168,6 +3565,7 @@ components:
       - descripcion
       - forma_pago
       - id
+      - tipo
     ReprogramacionInput:
       type: object
       properties:
@@ -3209,7 +3607,15 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        egresos:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
         reversos:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        reversos_egresos:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
@@ -3217,15 +3623,20 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        moneda:
+          type: string
         por_forma_pago:
           type: array
           items:
             $ref: '#/components/schemas/TotalFormaPago'
       required:
+      - egresos
       - ingresos
+      - moneda
       - neto
       - por_forma_pago
       - reversos
+      - reversos_egresos
     ReversoInput:
       type: object
       properties:
@@ -3240,12 +3651,14 @@ components:
       - RECEPTION
       - DOCTOR
       - CASHIER
+      - ACCOUNTING
       type: string
       description: |-
         * `ADMIN` - Administrador
         * `RECEPTION` - Recepción
         * `DOCTOR` - Médico
         * `CASHIER` - Caja
+        * `ACCOUNTING` - Contabilidad
     TipoCuentaContableEnum:
       enum:
       - ACTIVO
@@ -3286,9 +3699,11 @@ components:
     TotalFormaPago:
       type: object
       properties:
-        forma_pago:
-          type: string
         ingresos:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        egresos:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
@@ -3296,15 +3711,37 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        reversos_egresos:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
         neto:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        forma_pago:
+          type: string
       required:
+      - egresos
       - forma_pago
       - ingresos
       - neto
       - reversos
+      - reversos_egresos
+    TypeEnum:
+      enum:
+      - CONSULTATION
+      - AMENDMENT
+      - PRESCRIPTION
+      - MEDICAL_ORDER
+      - CERTIFICATE
+      type: string
+      description: |-
+        * `CONSULTATION` - CONSULTATION
+        * `AMENDMENT` - AMENDMENT
+        * `PRESCRIPTION` - PRESCRIPTION
+        * `MEDICAL_ORDER` - MEDICAL_ORDER
+        * `CERTIFICATE` - CERTIFICATE
     UserInput:
       type: object
       properties:
