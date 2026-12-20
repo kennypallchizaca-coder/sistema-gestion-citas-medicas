@@ -24,7 +24,7 @@ La semilla genera solo cuentas y reglas de demostración. No crea cobros, egreso
 
 ## Plan de cuentas y accesos
 
-Una cuenta no se desactiva si está referida por una regla activa. Las reglas se distinguen por tipo, concepto y forma de pago. Una regla de ingreso carga el activo y abona ingresos; una regla de egreso carga un gasto y abona el activo utilizado para pagar. No se borran cuentas ni reglas.
+Una cuenta no se desactiva ni cambia de tipo si está referida por una regla activa. Tampoco cambia de tipo si ya se utilizó en un asiento. Las reglas se distinguen por tipo, concepto y forma de pago. Una regla de ingreso carga el activo y abona ingresos; una regla de egreso carga un gasto y abona el activo utilizado para pagar. No se borran cuentas ni reglas.
 
 Todos los endpoints requieren token. `ADMIN` administra cuentas y reglas; `ADMIN` y `CASHIER` operan Caja; `ACCOUNTING` consulta sin emitir, confirmar ni reversar. Los números `CMP-…` y `EGR-…` son internos y no constituyen comprobantes tributarios.
 

@@ -38,8 +38,13 @@ def guardar_cuenta(actor,data,pk=None):
         try: cuenta=repo.locked_cuenta(pk)
         except repo.CuentaContable.DoesNotExist: raise NotFound('Cuenta inexistente.')
     else: cuenta=repo.CuentaContable()
-    if pk and data.get('activa') is False and repo.cuenta_en_regla_activa(cuenta.pk):
-        raise Conflicto('No se puede desactivar una cuenta usada por una regla activa.')
+    if pk:
+        cambia_tipo=data.get('tipo',cuenta.tipo)!=cuenta.tipo
+        desactiva=data.get('activa') is False
+        if (cambia_tipo or desactiva) and repo.cuenta_en_regla_activa(cuenta.pk):
+            raise Conflicto('No se puede cambiar el tipo ni desactivar una cuenta usada por una regla activa.')
+        if cambia_tipo and repo.cuenta_con_asiento(cuenta.pk):
+            raise Conflicto('No se puede cambiar el tipo de una cuenta que ya figura en un asiento.')
     for campo,valor in data.items(): setattr(cuenta,campo,valor)
     _guardar(cuenta,'codigo','Ya existe una cuenta con ese código.')
     core_repo.audit(actor,'CUENTA_ACTUALIZADA' if pk else 'CUENTA_CREADA','cuenta_contable',cuenta.pk,{'campos':sorted(data.keys())})
@@ -60,19 +65,21 @@ def guardar_regla(actor,data,pk=None):
     debe=cuentas[regla.cuenta_debe_id]; haber=cuentas[regla.cuenta_haber_id]
     if regla.activa and not (debe.activa and haber.activa):
         raise ValidationError({'detail':'Una regla activa requiere cuentas activas.'})
-    if regla.tipo==TipoOperacion.INGRESO:
-        if haber.tipo!='INGRESO':
-            raise ValidationError({'cuenta_haber_id':'La cuenta del haber debe ser de tipo INGRESO.'})
-        if debe.tipo!='ACTIVO':
-            raise ValidationError({'cuenta_debe_id':'La cuenta del debe debe ser de tipo ACTIVO.'})
-    else:
-        if debe.tipo!='GASTO':
-            raise ValidationError({'cuenta_debe_id':'La cuenta del debe debe ser de tipo GASTO.'})
-        if haber.tipo!='ACTIVO':
-            raise ValidationError({'cuenta_haber_id':'La cuenta del haber debe ser de tipo ACTIVO.'})
+    problema=_validar_pareja_contable(regla.tipo,debe,haber)
+    if problema: raise ValidationError(problema)
     _guardar(regla,'concepto','Ya existe una regla para ese tipo, concepto y forma de pago.')
     core_repo.audit(actor,'REGLA_ACTUALIZADA' if pk else 'REGLA_CREADA','regla_contable',regla.pk,{'campos':sorted(data.keys())})
     return regla
+
+def _validar_pareja_contable(tipo,debe,haber):
+    if tipo==TipoOperacion.INGRESO:
+        clases=('ACTIVO','INGRESO')
+    else:
+        clases=('GASTO','ACTIVO')
+    if haber.tipo!=clases[1]:
+        return {'cuenta_haber_id':f'La cuenta del haber debe ser de tipo {clases[1]}.'}
+    if debe.tipo!=clases[0]:
+        return {'cuenta_debe_id':f'La cuenta del debe debe ser de tipo {clases[0]}.'}
 
 # Comprobantes (RF17)
 def _huella(data,tipo):
@@ -156,13 +163,22 @@ def confirmar_comprobante(actor,pk,tipo=TipoOperacion.INGRESO):
     if comprobante.estado==Comprobante.Estado.ANULADO: raise Conflicto('El comprobante está anulado.')
     detalles=repo.detalles(comprobante)
     reglas=repo.reglas_vigentes(comprobante.forma_pago,[d.concepto for d in detalles],tipo)
-    faltan=sorted({d.concepto for d in detalles}-set(reglas))
+    # Orden: operación -> reglas -> cuentas ordenadas por PK. FOR NO KEY UPDATE
+    # serializa cambios de clasificación sin estorbar las referencias de los reversos.
+    cuentas=repo.cuentas_bloqueadas({pk for r in reglas.values() for pk in (r.cuenta_debe_id,r.cuenta_haber_id)})
+    validas={}
+    for concepto,r in reglas.items():
+        debe,haber=cuentas[r.cuenta_debe_id],cuentas[r.cuenta_haber_id]
+        if debe.activa and haber.activa and not _validar_pareja_contable(tipo,debe,haber):
+            validas[concepto]=(debe,haber)
+    faltan=sorted({d.concepto for d in detalles}-set(validas))
     if faltan:
         raise ValidationError({'regla':f"No hay regla contable válida para {comprobante.forma_pago}: {', '.join(faltan)}."})
     lineas=[]
     for d in detalles:
-        lineas.append({'cuenta':reglas[d.concepto].cuenta_debe,'debe':d.valor,'haber':CERO})
-        lineas.append({'cuenta':reglas[d.concepto].cuenta_haber,'debe':CERO,'haber':d.valor})
+        debe,haber=validas[d.concepto]
+        lineas.append({'cuenta':debe,'debe':d.valor,'haber':CERO})
+        lineas.append({'cuenta':haber,'debe':CERO,'haber':d.valor})
     comprobante.estado=Comprobante.Estado.CONFIRMADO
     comprobante.fecha=_fecha_negocio()
     comprobante.save(update_fields=['estado','fecha'])

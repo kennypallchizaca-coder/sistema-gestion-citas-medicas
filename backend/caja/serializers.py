@@ -17,6 +17,7 @@ class CuentaInput(serializers.Serializer):
     tipo=serializers.ChoiceField(choices=CuentaContable.Tipo.choices)
 
 class CuentaCambio(serializers.Serializer):
+    tipo=serializers.ChoiceField(choices=CuentaContable.Tipo.choices,required=False)
     nombre=serializers.CharField(max_length=150,required=False)
     activa=serializers.BooleanField(required=False)
 

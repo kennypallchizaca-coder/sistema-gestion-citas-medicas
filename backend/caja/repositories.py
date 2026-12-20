@@ -3,13 +3,16 @@ from .models import CuentaContable, ReglaContable, Comprobante, DetalleComproban
 
 def cuentas(): return CuentaContable.objects.order_by('codigo')
 def cuenta_by_id(pk): return cuentas().get(pk=pk)
-def locked_cuenta(pk): return CuentaContable.objects.select_for_update().get(pk=pk)
+def locked_cuenta(pk): return CuentaContable.objects.select_for_update(no_key=True).get(pk=pk)
 
 def cuenta_en_regla_activa(pk):
     return ReglaContable.objects.filter(Q(cuenta_debe_id=pk)|Q(cuenta_haber_id=pk),activa=True).exists()
 
+def cuenta_con_asiento(pk):
+    return LineaAsiento.objects.filter(cuenta_id=pk).exists()
+
 def cuentas_bloqueadas(ids):
-    return {c.pk:c for c in CuentaContable.objects.select_for_update().filter(pk__in=ids).order_by('pk')}
+    return {c.pk:c for c in CuentaContable.objects.select_for_update(no_key=True).filter(pk__in=ids).order_by('pk')}
 
 def reglas(): return ReglaContable.objects.select_related('cuenta_debe','cuenta_haber').order_by('concepto','forma_pago','tipo')
 def locked_regla(pk): return ReglaContable.objects.select_for_update().get(pk=pk)

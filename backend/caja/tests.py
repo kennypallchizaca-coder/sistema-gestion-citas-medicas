@@ -72,6 +72,38 @@ class CuentaReglaTests(Base):
         self.assertEqual(regla.data['concepto'],'CERTIFICADO')
         self.assertTrue(AuditEvent.objects.filter(action='CUENTA_CREADA').exists())
         self.assertTrue(AuditEvent.objects.filter(action='REGLA_CREADA').exists())
+    def test_tipo_no_cambia_con_regla_activa(self):
+        self.client.force_authenticate(self.admin)
+        cuenta=CuentaContable.objects.get(codigo='4.1.01')
+        response=self.client.patch(f'/api/caja/cuentas/{cuenta.pk}/',{'tipo':'GASTO'},format='json')
+        self.assertEqual(response.status_code,409)
+        cuenta.refresh_from_db()
+        self.assertEqual(cuenta.tipo,'INGRESO')
+
+    def test_tipo_contable_publicado_no_se_reclasifica_tras_desactivar_reglas(self):
+        self.emitir()
+        self.client.force_authenticate(self.admin)
+        cuenta=CuentaContable.objects.get(codigo='4.1.01')
+        ReglaContable.objects.filter(cuenta_haber=cuenta).update(activa=False)
+        response=self.client.patch(f'/api/caja/cuentas/{cuenta.pk}/',{'tipo':'GASTO'},format='json')
+        self.assertEqual(response.status_code,409)
+        self.assertEqual(LineaAsiento.objects.filter(cuenta=cuenta).values_list('cuenta__tipo',flat=True).get(),'INGRESO')
+
+    def test_tipo_se_puede_corregir_antes_de_usar_la_cuenta(self):
+        self.client.force_authenticate(self.admin)
+        cuenta=CuentaContable.objects.create(codigo='5.3',nombre='Sin uso',tipo='ACTIVO')
+        response=self.client.patch(f'/api/caja/cuentas/{cuenta.pk}/',{'tipo':'GASTO'},format='json')
+        self.assertEqual(response.status_code,200)
+        cuenta.refresh_from_db()
+        self.assertEqual(cuenta.tipo,'GASTO')
+
+    def test_regla_heredada_mal_configurada_no_contabiliza(self):
+        pk=self.crear().data['id']
+        CuentaContable.objects.filter(codigo='4.1.01').update(tipo='GASTO')
+        self.assertEqual(self.confirmar(pk).status_code,400)
+        self.assertEqual(Comprobante.objects.get(pk=pk).estado,'BORRADOR')
+        self.sin_efectos()
+
     def test_codigo_y_regla_duplicados(self):
         self.client.force_authenticate(self.admin)
         response=self.client.post('/api/caja/cuentas/',{'codigo':'1.1.01','nombre':'Otra','tipo':'ACTIVO'},format='json')
