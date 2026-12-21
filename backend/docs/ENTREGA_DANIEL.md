@@ -20,20 +20,20 @@ Grupo 01.
 | Zuñiga Geovanni |
 | Guanga Daniel |
 
-Este informe es individual y corresponde a Guanga Daniel, correo institucional dguangag@est.ups.edu.ec. Su parte es el módulo de caja, contabilidad y reportes (tareas G01-08 y G01-09, issues #8 y #9; RF02, RF17 a RF21, RF23 y RNF07). Los apellidos y nombres se tomaron del plan de trabajo del grupo.
+Este informe es individual: soy Daniel Guanga (dguangag@est.ups.edu.ec) y mi parte es el módulo de caja, contabilidad y reportes (tareas G01-08 y G01-09, issues #8 y #9; RF02, RF17 a RF21, RF23 y RNF07). Escribí los apellidos y nombres como constan en el plan de trabajo del grupo.
 
 ## 8. Código Fuente
 
 https://github.com/kennypallchizaca-coder/sistema-gestion-citas-medicas.git
 
-Rama principal: main. El módulo está en backend/caja; la documentación de los endpoints se publica con Swagger en /api/docs/ y el contrato en backend/docs/openapi.yaml.
+Rama principal: main. El módulo está en backend/caja; Swagger documenta los endpoints en /api/docs/ y el contrato está en backend/docs/openapi.yaml.
 
-### Participación de Daniel Guanga en el repositorio
+### Mi participación en el repositorio
 
-- Tareas: #8 (G01-08, caja y contabilidad) y #9 (G01-09, caja y reportes).
-- Rama de trabajo: feature/caja. Commits propios, con su nombre y correo institucional: 13b6e3e (módulo caja), 4b3f647, e5a3f85 y 06396c7 (informe y evidencias).
-- Integración: el módulo llegó a main mediante el PR #14 (merge commit) y conserva su autoría en el historial.
-- Trabajo posterior de otro integrante (Alex Guaman) sobre el mismo módulo: commits 60a1e74 (egresos, reglas contables y reportes auditados), 4d368db (moneda configurada), 9e01339 (clasificación histórica de cuentas) y 806f4dd (reportes sobre una sola lectura contable). Este informe describe la entrega de Daniel y lo que se conserva de ella; no atribuye a Daniel esas ampliaciones.
+- Mis tareas: #8 (G01-08, caja y contabilidad) y #9 (G01-09, caja y reportes).
+- Trabajé en la rama feature/caja. Mis commits, con mi nombre y mi correo institucional: 13b6e3e (módulo caja) y 4b3f647, e5a3f85 y 06396c7 (informe y evidencias).
+- El módulo llegó a main con el PR #14 (merge commit) y mi autoría sigue en el historial.
+- Después, Alex Guaman siguió trabajando sobre el mismo módulo: 60a1e74 (egresos, reglas contables y reportes auditados), 4d368db (moneda configurada), 9e01339 (clasificación histórica de cuentas) y 806f4dd (reportes sobre una sola lectura contable). Este informe cuenta mi entrega y lo que se conserva de ella; esas ampliaciones son de Alex.
 
 ### Correspondencia con la Figura 1
 
@@ -46,23 +46,23 @@ Rama principal: main. El módulo está en backend/caja; la documentación de los
 
 ### Verificación
 
-El 21 de diciembre de 2026 se ejecutaron sobre main (commit 7a1b5e3) las pruebas del proyecto con PostgreSQL 17: 208 pruebas, todas aprobadas; makemigrations --check sin cambios y spectacular --validate --fail-on-warn sin advertencias. El módulo caja tiene 48 pruebas, entre ellas permisos 401 y 403, validaciones, restricciones de base de datos, idempotencia, reverso único y tres pruebas de concurrencia con hilos. Los registros anteriores de Daniel (75 pruebas el 19 de diciembre, antes de la integración) están en backend/docs/pruebas-caja-postgresql.txt.
+El 21 de diciembre de 2026 se ejecutaron las pruebas del proyecto sobre main (commit 7a1b5e3) con PostgreSQL 17: 208 pruebas aprobadas, y migraciones y OpenAPI sin avisos. Caja tiene 48, que cubren permisos 401 y 403, validaciones, restricciones de base de datos, idempotencia, reverso único y tres pruebas de concurrencia con hilos. Mi registro anterior, del 19 de diciembre y antes de integrar (75 pruebas), está en backend/docs/pruebas-caja-postgresql.txt.
 
-Daniel probó además el flujo completo en Swagger con datos ficticios; las capturas están en el Anexo B. La matriz docs/TRAZABILIDAD_T02_03.md contrasta RF02, RF17 a RF21 y RF23 con la SRS y la SDD.
+Además probé el flujo completo en Swagger con datos ficticios; las capturas están en el Anexo B. La matriz docs/TRAZABILIDAD_T02_03.md compara RF02, RF17 a RF21 y RF23 con la SRS y la SDD.
 
 ## 9. Conclusiones
 
-El módulo de caja del Grupo 01 permite administrar el plan de cuentas, definir reglas contables, registrar cobros y emitir reportes. Se apoya en la seguridad, la auditoría y los registros de pacientes y receptores, y quedó integrado en la rama principal junto con agenda y clínica. Mantiene la separación entre controladores, servicios y repositorios, de modo que cada regla tiene un lugar identificable.
+Con esta tarea construí el módulo de caja del consultorio: el plan de cuentas, las reglas contables, los cobros y los reportes. Se apoya en lo que hicieron mis compañeros en seguridad y registros, y ya está en la rama principal junto con agenda y clínica. Lo más útil fue separar controladores, servicios y repositorios, porque así sé dónde está cada regla y dónde corregir cuando algo falla en un cobro.
 
-El comprobante nace como borrador y solo produce efectos al confirmarse. En una misma transacción se registran el movimiento de caja y un asiento cuadrado. La clave de idempotencia, el bloqueo de filas y las restricciones de PostgreSQL evitan duplicados ante solicitudes simultáneas. El reverso conserva el original y lo compensa con un asiento inverso; el libro diario, el resumen y el PDF respetan los filtros y separan los importes anulados del neto.
+Un comprobante empieza como borrador y no cambia nada hasta confirmarlo. Al confirmar, el movimiento de caja y el asiento cuadrado se guardan juntos en una transacción. La clave de idempotencia, el bloqueo de filas y las restricciones de PostgreSQL evitan cobros duplicados aunque lleguen solicitudes simultáneas. El reverso no borra el original: lo compensa con un asiento inverso, y los reportes separan lo anulado del neto.
 
-Después de esta primera entrega, otro integrante amplió el módulo con egresos, moneda configurada y reportes auditados, y las pruebas se actualizaron. Las pruebas automatizadas verifican permisos, validaciones, integridad y concurrencia, y Swagger permite explorar los servicios. Estos resultados no demuestran rendimiento, disponibilidad ni uso real. Además, la inteligencia artificial generó el código base; se revisó críticamente y se declara en el anexo.
+Después de mi entrega, Alex amplió el módulo con egresos, moneda configurada y reportes auditados. Las pruebas automáticas revisan permisos, validaciones, integridad y concurrencia, y Swagger permite probar los servicios. Eso no demuestra rendimiento, disponibilidad ni uso real. La inteligencia artificial escribió el código base; yo lo recorrí y lo probé paso a paso en Swagger, y lo declaro en el anexo.
 
 ## Anexo: Declaración de uso de Inteligencia Artificial (IA)
 
 Herramienta utilizada: Claude Code (Anthropic), modelo Claude Sonnet 5.5.
 
-Se utilizó IA en todo el desarrollo del módulo caja. La IA escribió el código base, las pruebas, la documentación y los borradores de este informe, incluida esta versión, redactada el 21 de diciembre de 2026 a partir del estado del repositorio. Daniel Guanga recorrió el módulo parte por parte, lo probó en Swagger, incorporó con su prueba la validación de la cuenta de ingreso, detectó el fallo 406 del PDF y revisó las conclusiones. Cada interacción siguiente declara la herramienta, el prompt, la respuesta y su revisión crítica de máximo 100 palabras. Los prompts están reformulados.
+Usé IA durante todo el desarrollo del módulo. La IA escribió el código base, las pruebas, la documentación y los borradores de este informe, incluida esta versión, redactada el 21 de diciembre de 2026 a partir del estado del repositorio. Yo recorrí el módulo parte por parte, lo probé en Swagger, incorporé con su prueba la validación de la cuenta de ingreso, encontré el fallo 406 del PDF y revisé las conclusiones. Cada interacción indica la herramienta, el prompt, la respuesta y mi revisión crítica, de máximo 100 palabras. Los prompts están reformulados.
 
 ### Interacción 1
 
@@ -70,7 +70,7 @@ Se utilizó IA en todo el desarrollo del módulo caja. La IA escribió el códig
 
 **Prompt:** "Revisa el proyecto de gestión de citas médicas, compréndelo y desarrolla la parte asignada a Daniel Guanga: caja, contabilidad y reportes."
 
-**Respuesta obtenida:** La IA generó el módulo backend/caja (modelos, repositorios, servicios, vistas, serializadores, migración, semilla y pruebas). Fragmento generado: la confirmación del comprobante, tal como quedó en el commit 13b6e3e de backend/caja/services.py.
+**Respuesta obtenida:** La IA generó el módulo backend/caja completo: modelos, repositorios, servicios, vistas, serializadores, migración, semilla y pruebas. El fragmento que analizo es la confirmación del comprobante, tal como quedó en el commit 13b6e3e de backend/caja/services.py.
 
 ```python
 @transaction.atomic
@@ -95,7 +95,7 @@ def confirmar_comprobante(actor,pk):
     return obtener_comprobante(pk)
 ```
 
-**Revisión crítica:** Respeta las capas: la vista valida y autoriza, el servicio aplica reglas y transacción, el repositorio consulta el ORM. Maneja errores: 409 si el comprobante está anulado, 400 si falta una regla, rechazo de asientos descuadrados y repetición idempotente, con bloqueo de fila. La función no requirió cambios, pero una prueba sí: usaba force_authenticate(None) y fallaba sin la app de sesiones; se reemplazó. Alex la generalizó después para egresos. Los supuestos, como receptor obligatorio y reverso total, deben contrastarse con la SRS.
+**Revisión crítica:** Sí respeta las capas: la vista valida y autoriza, el servicio aplica las reglas dentro de una transacción y solo el repositorio toca el ORM. También maneja errores: 409 si el comprobante está anulado, 400 si falta una regla y rechazo de asientos descuadrados; confirmar dos veces no duplica nada. La función no necesitó cambios, pero una prueba generada con ella sí: fallaba al usar force_authenticate(None) y se reemplazó. Más adelante Alex la generalizó para egresos.
 
 ### Interacción 2
 
@@ -103,9 +103,9 @@ def confirmar_comprobante(actor,pk):
 
 **Prompt:** "Desarrollemos parte por parte la parte de Daniel Guanga para comprenderla."
 
-**Respuesta obtenida:** Una guía en cuatro partes: cuentas y reglas, comprobantes y confirmación, reverso, y reportes con PDF. Cada parte indicaba el código, qué probar en Swagger y el resultado esperado. No se cita un fragmento nuevo.
+**Respuesta obtenida:** Una guía en cuatro partes: cuentas y reglas, comprobantes y confirmación, reverso, y reportes con PDF. Cada parte traía el código, qué probar en Swagger y qué resultado esperar. Aquí no hay un fragmento nuevo.
 
-**Revisión crítica:** Cada parte se probó en Swagger con datos ficticios: paciente 201, comprobante 201, reenvío 200, confirmación, reverso, segundo reverso 409, resumen y PDF. Al comparar las predicciones con los resultados se corrigieron dos errores de comprensión: tras el reverso el libro diario suma 70.00, porque conserva el asiento original y el inverso, y el neto es 25.50, no 0, porque queda otro cobro confirmado.
+**Revisión crítica:** Probé cada parte en Swagger con datos ficticios: paciente 201, comprobante 201, reenvío 200, confirmación, reverso, segundo reverso 409, resumen y PDF. Antes de cada paso predije el resultado y me equivoqué en dos: tras el reverso el libro diario suma 70.00, porque guarda el asiento original y el inverso, y el neto es 25.50 y no 0, porque queda otro cobro confirmado.
 
 ### Interacción 3
 
@@ -113,7 +113,7 @@ def confirmar_comprobante(actor,pk):
 
 **Prompt:** "¿Cómo sería el código de la validación de la regla contable?"
 
-**Respuesta obtenida:** La IA propuso exigir que la cuenta del haber de una regla sea de tipo INGRESO y una prueba que la comprueba. El estudiante incorporó ambos fragmentos.
+**Respuesta obtenida:** La IA propuso exigir que la cuenta del haber de una regla sea de tipo INGRESO, junto con una prueba. Incorporé yo mismo ambos fragmentos al proyecto.
 
 ```python
 # backend/caja/services.py, en guardar_regla
@@ -131,15 +131,15 @@ def test_haber_debe_ser_de_ingreso(self):
     self.assertIn('cuenta_haber_id',response.data)
 ```
 
-**Revisión crítica:** Está en el servicio, no en la vista, y devuelve 400 con el campo afectado. La prueba cubre el caso rechazado. La primera versión solo controlaba el haber; Alex la generalizó después a debe y haber, para ingresos y egresos, en la función _validar_pareja_contable.
+**Revisión crítica:** Está en el servicio, no en la vista, y responde 400 indicando el campo con el problema. La prueba cubre el caso rechazado. Esta primera versión solo controlaba el haber; Alex la generalizó después a debe y haber, para ingresos y egresos, en la función _validar_pareja_contable.
 
 ### Interacción 4
 
 **Herramienta utilizada:** Claude Code (Anthropic), modelo Claude Sonnet 5.5
 
-**Prompt:** "Swagger devuelve 406 al descargar GET /api/caja/comprobantes/pdf/ (se pegó la captura del error)."
+**Prompt:** "Swagger me devuelve 406 al descargar GET /api/caja/comprobantes/pdf/ (adjunté la captura del error)."
 
-**Respuesta obtenida:** La IA indicó que DRF negociaba el formato con la cabecera Accept: application/pdf de Swagger y propuso forzar la negociación en la vista, con una prueba que envía esa cabecera.
+**Respuesta obtenida:** La IA explicó que Django REST Framework negociaba el formato con la cabecera Accept: application/pdf que envía Swagger, y propuso forzar la negociación en la vista, con una prueba que envía esa cabecera.
 
 ```python
 # backend/caja/views.py, en ComprobantesPDF
@@ -147,11 +147,11 @@ def perform_content_negotiation(self,request,force=False):
     return super().perform_content_negotiation(request,force=True)
 ```
 
-**Revisión crítica:** El fallo se detectó probando en Swagger. La corrección está en la vista, no mezcla capas y tiene su prueba. Fuerza la negociación, así que la cabecera Accept deja de filtrar; los errores siguen en JSON. Solo se comprobó con el cliente de pruebas de Django y con Swagger, no con otros clientes.
+**Revisión crítica:** Encontré el fallo al probar en Swagger. La corrección está en la vista, no mezcla capas y tiene su prueba. Como fuerza la negociación, la cabecera Accept ya no filtra; los errores siguen en JSON. Solo la comprobé con el cliente de pruebas de Django y con Swagger, no con otros clientes.
 
 ## Anexo B: Evidencia de las pruebas
 
-Capturas tomadas por el estudiante al probar el módulo en su equipo (19 de diciembre de 2026) y al revisar el resultado en GitHub. Se ocultaron la cédula y la fecha de nacimiento.
+Capturas que tomé al probar el módulo en mi equipo (19 de diciembre de 2026) y al revisar el resultado en GitHub. Se ocultaron la cédula y la fecha de nacimiento.
 
 1. Validación de la cuenta de ingreso incorporada en services.py (código propuesto por la IA).
 
@@ -215,5 +215,5 @@ Capturas tomadas por el estudiante al probar el módulo en su equipo (19 de dici
 
 ## Alcance
 
-Este informe no afirma cumplimiento completo de la SRS y la SDD, pruebas de carga, disponibilidad mensual, acceso docente ni envío a AVAC. Esas comprobaciones no se hicieron con el código del repositorio.
+Este informe no afirma el cumplimiento completo de la SRS y la SDD, ni pruebas de carga, disponibilidad mensual, acceso docente o envío a AVAC: eso no se comprobó con el código del repositorio.
 
