@@ -1,7 +1,15 @@
 def cedula_valida(numero):
     """Cédula ecuatoriana de persona natural: 10 dígitos, provincia 01-24 o 30
     (ecuatorianos inscritos en el exterior, Resolución 140 de 2012 del Registro Civil),
-    tercer dígito menor que 6 y dígito verificador módulo 10."""
+    tercer dígito menor que 6 y dígito verificador módulo 10.
+
+    >>> cedula_valida('0102030400')
+    True
+    >>> cedula_valida('3000000004')
+    True
+    >>> cedula_valida('0102030405')
+    False
+    """
     if not isinstance(numero,str) or len(numero)!=10 or not (numero.isascii() and numero.isdigit()): return False
     provincia=int(numero[:2])
     if not (1<=provincia<=24 or provincia==30) or int(numero[2])>=6: return False
