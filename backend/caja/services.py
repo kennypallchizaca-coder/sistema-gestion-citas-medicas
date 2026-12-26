@@ -72,6 +72,18 @@ def guardar_regla(actor,data,pk=None):
     return regla
 
 def _validar_pareja_contable(tipo,debe,haber):
+    """Devuelve None si la pareja es válida, o el campo que incumple.
+
+    >>> from types import SimpleNamespace as C
+    >>> _validar_pareja_contable('INGRESO', C(tipo='ACTIVO'), C(tipo='INGRESO')) is None
+    True
+    >>> _validar_pareja_contable('EGRESO', C(tipo='GASTO'), C(tipo='ACTIVO')) is None
+    True
+    >>> sorted(_validar_pareja_contable('INGRESO', C(tipo='ACTIVO'), C(tipo='GASTO')))
+    ['cuenta_haber_id']
+    >>> sorted(_validar_pareja_contable('EGRESO', C(tipo='ACTIVO'), C(tipo='ACTIVO')))
+    ['cuenta_debe_id']
+    """
     if tipo==TipoOperacion.INGRESO:
         clases=('ACTIVO','INGRESO')
     else:
