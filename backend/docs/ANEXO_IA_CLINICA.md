@@ -53,5 +53,26 @@ pruebas automatizadas contra PostgreSQL y validación de migraciones y OpenAPI.
   dobles en pruebas y el adaptador `clinica/integrations.py`; la cita `ATENDIDA`
   real y la verificación de identidad del paciente quedan pendientes de integración.
 - El código generado con IA requiere la revisión cruzada del equipo y el contraste
-  con la SRS/SDD antes de considerarse validado formalmente. No se generó el
-  informe PDF individual ni se actualizó el backlog (decisión D8A).
+  con la SRS/SDD antes de considerarse validado formalmente. No se actualizó el
+  backlog (decisión D8A). El informe PDF individual se generó posteriormente con la
+  plantilla oficial en `docs/T02_03_Grupo01_ZunigaGeovanni.pdf`.
+
+## T02.04 — Pruebas unitarias
+
+- **Herramienta:** agente de codificación OpenCode, modelo DeepSeek V4.1 Flash 1214
+  (proveedor `opencode-go`), en la rama `feature/clinica`.
+- **Prompt:** «Revisa el plan T02.04 e implementa todo lo de Geovanni: pruebas
+  unitarias de clínica con mocks y doctest, y ejecuta los checks contra PostgreSQL».
+- **Respuesta:** generó `backend/clinica/tests_unitarios.py` con 36 pruebas unitarias
+  y el doctest de `_prescription_fields` (también añadido en `services.py`). Las
+  pruebas cubren permisos, validaciones, estados, fechas, anulación, historia clínica
+  y la actualización de la cita, sustituyendo repositorio, integración y auditoría
+  por mocks. Verificación real: `manage.py test` (265 pruebas OK), `pytest clinica`
+  (92 pruebas OK) y cobertura de 295/300 métodos (98.3 %; clínica 82/83, 98.8 %).
+- **Revisión crítica (78 palabras):** revisé cada prueba y ajusté los dobles para que
+  no tocaran la base ni la auditoría real. Las 36 pruebas verifican permisos,
+  validaciones, estados, fechas, anulación y llamadas exactas al repositorio; añadí
+  el doctest de `_prescription_fields`. Comprobé que `manage.py test` y
+  `pytest clinica` pasan contra PostgreSQL 17. La IA acertó en los casos pedidos,
+  pero sus pruebas iniciales dependían de detalles internos; quedó pendiente la
+  revisión cruzada del equipo y la integración real con la base de producción.
