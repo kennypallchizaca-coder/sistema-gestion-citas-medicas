@@ -217,6 +217,17 @@ def get_patient_timeline(actor, patient_id):
 
 
 def _prescription_fields(item):
+    """Valida y normaliza los campos de un ítem de prescripción.
+
+    >>> _prescription_fields({'medication': 'Paracetamol', 'dose': '500 mg',
+    ...                       'frequency': 'Cada 8 horas', 'duration': '3 días',
+    ...                       'administration_route': 'Oral', 'quantity': '2'})
+    {'medication': 'Paracetamol', 'dose': '500 mg', 'frequency': 'Cada 8 horas', 'duration': '3 días', 'administration_route': 'Oral', 'quantity': 2}
+    >>> _prescription_fields({})['medication']
+    ['Este campo no puede estar vacío.']
+    >>> _prescription_fields({'quantity': 0})['quantity']
+    ['Debe ser un entero mayor o igual a 1.']
+    """
     fields = {}
     for field in ('medication', 'dose', 'frequency', 'duration', 'administration_route'):
         value = item.get(field)
