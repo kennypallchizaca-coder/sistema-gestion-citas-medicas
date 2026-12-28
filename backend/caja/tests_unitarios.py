@@ -151,3 +151,23 @@ class ErroresDeBusquedaTests(SimpleTestCase):
         buscar.return_value = MagicMock(tipo=TipoOperacion.EGRESO)
         with self.assertRaises(NotFound):
             services.obtener_comprobante(1, TipoOperacion.INGRESO)
+
+
+@patch('caja.services.core_repo.audit')
+@patch('caja.services._guardar')
+@patch('caja.services.repo.cuentas_bloqueadas')
+@patch('caja.services.repo.ReglaContable', side_effect=lambda: SimpleNamespace(pk=7))
+class GuardarReglaTests(SimpleTestCase):
+    def test_pareja_invalida_no_guarda_ni_audita(self, _modelo, cuentas, guardar, audit):
+        casos = [('ACTIVO', 'GASTO', 'cuenta_haber_id'), ('GASTO', 'INGRESO', 'cuenta_debe_id')]
+        for tipo_debe, tipo_haber, campo in casos:
+            with self.subTest(campo=campo):
+                cuentas.return_value = {1: SimpleNamespace(tipo=tipo_debe, activa=True),
+                                        2: SimpleNamespace(tipo=tipo_haber, activa=True)}
+                with self.assertRaises(ValidationError) as error:
+                    services.guardar_regla.__wrapped__('u', {
+                        'tipo': TipoOperacion.INGRESO, 'activa': True,
+                        'cuenta_debe_id': 1, 'cuenta_haber_id': 2})
+                self.assertEqual(list(error.exception.detail), [campo])
+        guardar.assert_not_called()
+        audit.assert_not_called()
